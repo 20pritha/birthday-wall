@@ -84,3 +84,5 @@ dialog{border:0;border-radius:6px;color:var(--ink);padding:1.3rem;width:min(480p
 @media(max-width:700px){.wishgrid{grid-template-columns:minmax(0,1fr);gap:.6rem}#preview{position:static}.hero{gap:1rem .5rem}.label{order:-1;flex-basis:100%}.who{width:46%}.cakebox{width:48%}#person svg{width:130px;max-width:100%}.dock .btn{font-size:1rem;padding:.85rem 1.1rem .7rem}}
 @media(prefers-reduced-motion:reduce){.flame,#stage .note{animation:none}.bit{display:none}#curtain>div,.env::before{transition:none}}
 @media print{@page{size:A4;margin:12mm}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body>*:not(#page),footer,.minor,.status,#cakeText,.edit,.heart,.vis{display:none!important}#page{padding:0;margin:0!important;min-height:0}#wall{columns:2}.hero{flex-wrap:nowrap}.label{order:0;flex-basis:auto}.label h1{font-size:2rem}.note{filter:none}}
+.fact{display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem}.fact .f{flex:1;min-width:0;margin:0}#addFact{margin-bottom:.8rem}
+.who.many{width:min(340px,100%)}

@@ -19,9 +19,10 @@ const own = (o, k, d) => typeof k === "string" && Object.hasOwn(o, k) ? k : d, s
 const hue = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: false, qs: [0, 1, 2].map(() => ({ q: "", a: ["", "", ""], r: 0 })) });
 const blankWall = kind => ({ kind, name: "", date: soon(), age: "", showAge: true, title: TITLES[0], font: "round", theme: "berry", mood: "sweet",
   look: { color: "berry", pattern: "hearts", mode: "soft", size: 1, hang: "flags" }, cake: { flavour: "strawberry", icing: "cream", topping: "hearts", tiers: 1, sprinkles: true },
-  me: { skin: 2, hair: "short", hairColor: 0, outfit: "#ffc933", clothes: "tee", pet: "none", extras: ["hat"], nick: "", facts: ["", "", ""], sign: false }, quiz: NO_QUIZ() });
+  me: { skin: 2, eyes: "brown", hair: "short", hairColor: 0, outfit: "#ffc933", clothes: "tee", pet: "none", coat: "white", marks: "plain", ears: "floppy", collar: "#e2405c", petName: "", extras: ["hat"], nick: "", facts: ["", "", ""], sign: false }, quiz: NO_QUIZ() });
 const emptyWish = o => ({ id: "", n: "", kind: "note", m: "", paper: "yellow", shape: "straight", tape: "stripe", stickers: [], h: 0, opened: false, pub: false, art: [], song: "", link: "", when: "", treat: "candle", capsule: false, award: "", ...o });
 
+const MAXFACTS = 10;
 /* Walls and wishes come from strangers. Keep only values the drawings know. */
 function cleanWall(r) {
   const d = blankWall("self"), x = r.design || {}, l = x.look || {}, c = x.cake || {}, m = x.me || {}, q = r.quiz || {};
@@ -29,7 +30,7 @@ function cleanWall(r) {
   return { kind: r.kind, name: str(r.name, 30), date: r.date, age: r.age ? String(r.age) : "", showAge: x.showAge !== false, title: str(x.title, 60) || d.title, font: own(FONTS, x.font, "round"), theme: own(THEMES, x.theme, ""), mood: own(MOODS, x.mood, "sweet"), quiz,
     look: { color: own(COLORS, l.color, "") || hue(l.color, "berry"), pattern: own(PIC, l.pattern, "") || own(PLAIN, l.pattern, "hearts"), mode: l.mode === "bright" ? "bright" : "soft", size: num(l.size, 0, 2, 1), hang: ["lights", "none"].includes(l.hang) ? l.hang : own(PIC, l.hang, "flags") },
     cake: { flavour: own(FLAVOURS, c.flavour, "vanilla"), icing: own(ICINGS, c.icing, "cream"), topping: own(TOPPINGS, c.topping, "none"), tiers: num(c.tiers, 1, 3, 1), sprinkles: c.sprinkles === true },
-    me: { skin: num(m.skin, 0, SKINS.length - 1, 2), hair: own(HAIRS, m.hair, "short"), hairColor: num(m.hairColor, 0, HAIRCOLORS.length - 1, 0), outfit: hue(m.outfit, "#ffc933"), clothes: own(CLOTHES, m.clothes, "tee"), pet: own(PETS, m.pet, "none"), extras: (Array.isArray(m.extras) ? m.extras : []).filter(e => own(EXTRAS, e, "")), nick: str(m.nick, 24), facts: [0, 1, 2].map(i => str(m.facts?.[i], 32)), sign: m.sign === true } };
+    me: { skin: num(m.skin, 0, SKINS.length - 1, 2), eyes: own(EYES, m.eyes, "brown"), hair: own(HAIRS, m.hair, "short"), hairColor: num(m.hairColor, 0, HAIRCOLORS.length - 1, 0), outfit: hue(m.outfit, "#ffc933"), clothes: own(CLOTHES, m.clothes, "tee"), pet: own(PETS, m.pet, "none"), coat: own(COATS, m.coat, "white"), marks: own(MARKS, m.marks, "plain"), ears: m.ears === "pointy" ? "pointy" : "floppy", collar: m.collar === "none" ? "none" : hue(m.collar, "#e2405c"), petName: str(m.petName, 20), extras: (Array.isArray(m.extras) ? m.extras : []).filter(e => own(EXTRAS, e, "")), nick: str(m.nick, 24), facts: Array.from({ length: Math.min(MAXFACTS, Math.max(3, Array.isArray(m.facts) ? m.facts.length : 0)) }, (_, i) => str(m.facts?.[i], 40)), sign: m.sign === true } };
 }
 function cleanArt(a) {
   const ok = v => Number.isFinite(v) && Math.abs(v) < 3000;
@@ -122,7 +123,7 @@ function skin() {
   const f = FONTS[S.wall.font]; $("title").style.setProperty("--tf", `"${f[1]}",sans-serif`); $("title").style.setProperty("--tw", f[2]); $("title").textContent = titleText();
   const c = myCake(); $("cakeArt").innerHTML = svg(c.body, c.box);
   const m = S.wall.me; $("person").innerHTML = personSvg(m, p[2]); $("person").className = m.pet !== "none" ? "pet" : ""; document.body.classList.toggle("calm", S.wall.mood === "calm"); $("moodHint").textContent = moodHint[S.wall.mood]; $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
-  $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts, m.sign && starSign()].filter(Boolean).map(t => mk("span", t)));
+  $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts.map(f => f.trim()), m.pet !== "none" && m.petName.trim() && `${m.petName.trim()}'s human`, m.sign && starSign()].filter(Boolean).map(t => mk("span", t))); $("facts").parentElement.classList.toggle("many", $("facts").children.length > 4);
 }
 function wallView() {
   if (screen === "start") { $("dock").replaceChildren(); return; }
@@ -165,7 +166,9 @@ $("cake").onclick = () => { const o = $("cake").classList.toggle("out"); $("cake
 
 /* Setup in three steps, with the real wall as the live preview */
 function setup(n) { step = n; document.body.classList.add("setup"); $("panel").hidden = false; $("panel").scrollTop = 0; show("wallpage"); if (screen === "start") screen = "owner"; change(); if (n === 3) fillShare(); }
-function personalize(t) { tab = t; setup(2); const p = $("panel"); if (t !== "wall") p.scrollTop = $("tabs").offsetTop - 10; }
+// Keep the thing being edited in view above the panel on small screens
+function showEdited() { const e = { me: "person", cake: "cakeArt", title: "title" }[tab]; if (innerWidth < 760) scrollTo(0, e ? $(e).getBoundingClientRect().top + scrollY - 16 : 0); }
+function personalize(t) { tab = t; setup(2); showEdited(); const p = $("panel"); if (t !== "wall") p.scrollTop = $("tabs").offsetTop - 10; }
 document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => personalize(b.dataset.edit));
 function closeSetup() { if (saveTimer) saveNow(); document.body.classList.remove("setup"); $("panel").hidden = true; }
 function steps() {
@@ -175,7 +178,7 @@ function steps() {
   const fixed = !!S.slug && S.total > 0; $("fDate").disabled = fixed; $("dateHint").textContent = fixed ? "The date is locked because wishes have arrived." : ""; [...$("kind").children].forEach(b => b.disabled = !!S.slug); $("fDate").min = iso(new Date()); { const m = new Date(); m.setFullYear(m.getFullYear() + 1); $("fDate").max = iso(m); }
   $("quizBox").hidden = !S.wall.quiz.on; $("quizHint").textContent = quizQs().length ? "" : "Friends see the quiz once one question has two answers filled in.";
   $("sealHint").textContent = self ? `Wishes stay sealed until ${niceDate()}. Not even you can peek.` : `You can check wishes early. On ${niceDate()} you send a secret link, and the wall becomes theirs.`;
-  document.querySelectorAll("[data-tab]").forEach(e => e.hidden = e.dataset.tab !== tab); $("hcT").textContent = ["scarf", "turban"].includes(S.wall.me.hair) ? "Headwear colour" : "Hair colour";
+  document.querySelectorAll("[data-tab]").forEach(e => e.hidden = e.dataset.tab !== tab); $("petBox").hidden = S.wall.me.pet === "none"; $("earBox").hidden = S.wall.me.pet !== "dog";
 }
 $("next").onclick = async () => {
   if (step === 1) { const w = S.wall, max = $("fDate").max; if (!w.name.trim() || !w.date) { toast("Add a name and a birthday first."); return $(w.name.trim() ? "fDate" : "fName").focus(); } if (!$("fDate").disabled && (w.date < iso(new Date()) || w.date > max)) { toast(WHY.bad_date); return $("fDate").focus(); } }
@@ -194,23 +197,40 @@ group("kind", [["self", "It's mine"], ["surprise", "It's a surprise"]], () => W(
 const bind = (id, get, set) => { const e = $(id), box = e.type === "checkbox"; e[box ? "onchange" : "oninput"] = () => { set(box ? e.checked : e.value); change(); }; syncs.push(() => { if (document.activeElement !== e || box) e[box ? "checked" : "value"] = get(); }); };
 bind("fName", () => W().name, v => W().name = v); bind("fDate", () => W().date, v => W().date = v); bind("fAge", () => W().age, v => W().age = /^\d{1,3}$/.test(v) && +v > 0 && +v <= 120 ? String(+v) : "");
 bind("fShowAge", () => W().showAge, v => W().showAge = v); bind("fSprinkles", () => W().cake.sprinkles, v => W().cake.sprinkles = v); bind("fNick", () => W().me.nick, v => W().me.nick = v); bind("fSign", () => W().me.sign, v => W().me.sign = v);
-[0, 1, 2].forEach(i => bind("fFact" + i, () => W().me.facts[i], v => W().me.facts[i] = v)); bind("fTitle", () => titleText(), v => W().title = v);
+bind("fPetName", () => W().me.petName, v => W().me.petName = v);
+function factRows() { // one row per thing, rebuilt only when the number of rows changes
+  const list = W().me.facts, box = $("factList"); $("addFact").hidden = list.length >= MAXFACTS;
+  if (box.children.length !== list.length) box.replaceChildren(...list.map((_, i) => {
+    const row = mk("div", "", "fact"), e = mk("input", "", "f"), x = mk("button", "Remove", "soft"); e.maxLength = 40; e.setAttribute("aria-label", `Thing ${i + 1}`); e.oninput = () => { W().me.facts[i] = e.value; change(); };
+    x.type = "button"; x.setAttribute("aria-label", `Remove thing ${i + 1}`); x.onclick = () => { W().me.facts.splice(i, 1); box.replaceChildren(); change(); (box.children[Math.min(i, box.children.length - 1)]?.firstChild ?? $("addFact")).focus(); }; row.append(e, x); return row;
+  }));
+  [...box.children].forEach((row, i) => { row.lastChild.hidden = list.length <= 3; if (document.activeElement !== row.firstChild) row.firstChild.value = list[i]; });
+}
+syncs.push(factRows); $("addFact").onclick = () => { if (W().me.facts.length >= MAXFACTS) return; W().me.facts.push(""); change(); $("factList").lastChild.firstChild.focus(); };
+bind("fTitle", () => titleText(), v => W().title = v);
 const themeLook = t => { const [color, pattern, mode, size, hang] = THEMES[t][1]; return { color, pattern, mode, size, hang }; };
 const themeBtns = group("themes", named(THEMES), () => W().theme, t => { const [flavour, icing, topping] = THEMES[t][2]; Object.assign(W(), { theme: t, look: themeLook(t), font: THEMES[t][3] }); Object.assign(W().cake, { flavour, icing, topping }); }, (b, v, l) => b.append(mk("i"), l));
 const tile = (e, look, k = .42) => { const [u, w, h] = wallTile(look); e.style.cssText = `background:${palette(look)[1]} url("${u}") 0 0/${w * k}px ${h * k}px`; };
 themeBtns.forEach(([b, t]) => tile(b.firstChild, themeLook(t)));
-group("tabs", [["wall", "Wall"], ["cake", "Cake"], ["me", "About me"], ["title", "Title"], ["mood", "Mood"], ["quiz", "Quiz"]], () => tab, v => tab = v);
+group("tabs", [["wall", "Wall"], ["cake", "Cake"], ["me", "About me"], ["title", "Title"], ["mood", "Mood"], ["quiz", "Quiz"]], () => tab, v => { tab = v; showEdited(); });
 const tweak = f => v => { f(v); W().theme = ""; };
 group("cols", named(COLORS), () => W().look.color, tweak(v => W().look.color = v), swatch(v => COLORS[v][1]));
-{ const l = mk("label"), i = mk("input"); i.type = "color"; i.value = "#ff9ecb"; i.setAttribute("aria-label", "Any colour"); l.title = "Any colour"; l.append(i); i.oninput = () => { W().look.color = i.value; W().theme = ""; change(); }; $("cols").append(l); }
+function anyColour(id, start, set) { const l = mk("label"), i = mk("input"); i.type = "color"; i.value = start; i.setAttribute("aria-label", "Any colour"); l.title = "Any colour"; l.append(i); i.oninput = () => { set(i.value); change(); }; $(id).append(l); }
+anyColour("cols", "#ff9ecb", tweak(v => W().look.color = v));
 const patBtns = group("pats", [...named(PIC), ...named(PLAIN)], () => W().look.pattern, tweak(v => W().look.pattern = v), (b, v, l) => b.append(mk("i"), l));
 let lastSw = ""; const swatches = () => { const k = W().look.color + W().look.mode; if (k !== lastSw) { lastSw = k; patBtns.forEach(([b, v]) => tile(b.firstChild, { ...W().look, pattern: v })); } };
 group("modes", [["soft", "Soft, one colour"], ["bright", "Colourful"]], () => W().look.mode, tweak(v => W().look.mode = v)); group("sizes", [[0, "Small"], [1, "Medium"], [2, "Large"]], () => W().look.size, tweak(v => W().look.size = v));
 group("hang", [["flags", "Flags"], ["hearts", "Hearts"], ["stars", "Stars"], ["balloons", "Balloons"], ["maple", "Leaves"], ["lights", "Lights"], ["none", "Nothing"]], () => W().look.hang, tweak(v => W().look.hang = v));
 group("flavour", named(FLAVOURS), () => W().cake.flavour, v => W().cake.flavour = v); group("icing", named(ICINGS), () => W().cake.icing, v => W().cake.icing = v); group("topping", named(TOPPINGS), () => W().cake.topping, v => W().cake.topping = v); group("tiers", [[1, "One"], [2, "Two"], [3, "Three"]], () => W().cake.tiers, v => W().cake.tiers = v);
 group("skin", SKINS.map((c, i) => [i, `Skin tone ${i + 1}`]), () => W().me.skin, v => W().me.skin = v, swatch(v => SKINS[v])); group("hair", named(HAIRS), () => W().me.hair, v => W().me.hair = v); group("hairColor", HAIRCOLORS.map((c, i) => [i, `Colour ${i + 1}`]), () => W().me.hairColor, v => W().me.hairColor = v, swatch(v => HAIRCOLORS[v]));
-group("outfit", [["#ffc933", "Yellow"], ["#e2405c", "Red"], ["#2f7fd0", "Blue"], ["#4a9e5c", "Green"], ["#a26be0", "Purple"], ["#ff8fb0", "Pink"], ["#3a3a52", "Dark"]], () => W().me.outfit, v => W().me.outfit = v, swatch(v => v)); group("clothes", named(CLOTHES), () => W().me.clothes, v => W().me.clothes = v); group("pet", named(PETS), () => W().me.pet, v => W().me.pet = v); group("mood", named(MOODS), () => W().mood, v => W().mood = v);
-group("extras", named(EXTRAS), () => W().me.extras, v => W().me.extras = toggle(W().me.extras, v));
+const DYES = [["#ffc933", "Yellow"], ["#ff9a3d", "Orange"], ["#e2405c", "Red"], ["#8f2438", "Burgundy"], ["#ff8fb0", "Pink"], ["#d94fa0", "Magenta"], ["#a26be0", "Purple"], ["#c9b5ee", "Lavender"], ["#2f7fd0", "Blue"], ["#9ed0f2", "Sky blue"], ["#27406f", "Navy"], ["#239a94", "Teal"], ["#4a9e5c", "Green"], ["#a9c69a", "Sage"], ["#a8794f", "Tan"], ["#f3e6d0", "Cream"], ["#ffffff", "White"], ["#3a3a52", "Charcoal"]];
+group("outfit", DYES, () => W().me.outfit, v => W().me.outfit = v, swatch(v => v)); anyColour("outfit", "#ff9ecb", v => W().me.outfit = v);
+group("eyes", named(EYES), () => W().me.eyes, v => W().me.eyes = v, swatch(v => EYES[v][1])); group("clothes", named(CLOTHES), () => W().me.clothes, v => W().me.clothes = v); group("mood", named(MOODS), () => W().mood, v => W().mood = v);
+group("pet", named(PETS), () => W().me.pet, v => W().me.pet = v); group("coat", named(COATS), () => W().me.coat, v => W().me.coat = v, swatch(v => COATS[v][1])); group("marks", named(MARKS), () => W().me.marks, v => W().me.marks = v); group("ears", [["floppy", "Floppy"], ["pointy", "Pointy"]], () => W().me.ears, v => W().me.ears = v);
+group("collar", [["none", "None"], ["#e2405c", "Red"], ["#2f7fd0", "Blue"], ["#4a9e5c", "Green"], ["#a26be0", "Purple"], ["#ffc933", "Yellow"]], () => W().me.collar, v => W().me.collar = v);
+// Only one hat and one pair of glasses at a time
+const wear = v => { const same = [FULLHATS, Object.keys(EYEWEAR)].find(l => l.includes(v)) ?? []; W().me.extras = toggle(W().me.extras.filter(x => x === v || !same.includes(x)), v, 12); };
+group("headwear", named(HEADWEAR), () => W().me.extras, wear); group("eyewear", named(EYEWEAR), () => W().me.extras, wear); group("extras", named(EXTRAS).filter(([k]) => !HEADWEAR[k] && !EYEWEAR[k]), () => W().me.extras, wear);
 group("titles", TITLES.map(t => [t, t.replace(/,? ?\{name\} ?!?/, m => m.includes("!") ? "!" : "").replace("It's Day", "It's … Day")]), () => W().title, v => W().title = v); group("fonts", named(FONTS), () => W().font, v => W().font = v, (b, v, l) => { b.textContent = l; b.style.fontFamily = `"${FONTS[v][1]}"`; b.style.fontWeight = FONTS[v][2]; });
 
 /* Leaving a wish */
