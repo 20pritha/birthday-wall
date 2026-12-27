@@ -396,14 +396,28 @@ function openAuth(m, text = "") {
   $("authAlt").replaceChildren(...(m === "in" ? [alt("Create an account", "up"), alt("Forgot password?", "forgot")] : m === "fresh" ? [] : [alt("I have an account", "in")])); $("authAlt").style.marginTop = "1rem"; if (!$("auth").open) $("auth").showModal();
 }
 const told = (t, p) => { $("authT").textContent = t; $("authP").textContent = p; $("authForm").hidden = true; $("authAlt").replaceChildren(); };
+// The email link signs in whichever device opens it, so this device keeps trying until the address is confirmed.
+function waitForEmail(email, password) {
+  told("Check your email", `Open the link we sent to ${email}. Any device works, and this page carries on by itself.`);
+  const note = mk("p"), b = mk("button", "I opened the link", "btn"), until = Date.now() + 10 * 60e3; note.setAttribute("role", "status"); let busy = false, done = false;
+  const attempt = async tapped => {
+    if (busy || done) return; busy = true; let error; try { ({ error } = await sb.auth.signInWithPassword({ email, password })); } catch (x) { error = x; } busy = false; if (done) { if (!error) await arrived(); return; }
+    if (!error) { stop(); $("auth").close(); toast("Email confirmed. You're signed in."); return arrived(); }
+    if (error.code === "invalid_credentials") { stop(); return openAuth("in", "You may already have an account with this email. Sign in, or reset your password."); }
+    if (tapped) note.textContent = error.code === "email_not_confirmed" ? "Not confirmed yet. Open the link in your email, then try again." : "That didn't work. Wait a minute, then try again.";
+  };
+  const timer = setInterval(() => Date.now() > until ? clearInterval(timer) : attempt(), 15e3), back = () => attempt();
+  const stop = () => { done = true; clearInterval(timer); removeEventListener("focus", back); $("auth").removeEventListener("close", stop); };
+  addEventListener("focus", back); $("auth").addEventListener("close", stop); b.type = "button"; b.onclick = () => attempt(true); $("authAlt").replaceChildren(b, note); b.focus();
+}
 $("authForm").onsubmit = async e => {
   e.preventDefault(); const email = $("email").value.trim(), password = $("pw").value; $("authErr").textContent = ""; $("authGo").disabled = true;
   try {
     if (mode === "in") { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; $("auth").close(); await arrived(); }
-    if (mode === "up") { const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: HOME } }); if (error) throw error; if (data.session) { $("auth").close(); await arrived(); } else told("Check your email", `We sent a link to ${email}. Open it on this device to finish.`); }
+    if (mode === "up") { const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: HOME } }); if (error) throw error; if (data.session) { $("auth").close(); await arrived(); } else waitForEmail(email, password); }
     if (mode === "forgot") { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: HOME }); if (error) throw error; told("Check your email", `If ${email} has an account, a reset link is on its way.`); }
     if (mode === "fresh") { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; $("auth").close(); toast("Password saved."); await arrived(); }
-  } catch (x) { console.error(x); $("authErr").textContent = { invalid_credentials: "That email and password don't match.", email_not_confirmed: "Open the link in your email first.", user_already_exists: "You already have an account. Sign in instead.", weak_password: "Pick a longer or less common password.", over_email_send_rate_limit: "Too many emails were sent just now. Try again in an hour.", same_password: "That's your current password. Pick a new one." }[x.code] || "That didn't work. Check the details and try again."; }
+  } catch (x) { if (mode === "in" && x.code === "email_not_confirmed") { $("authGo").disabled = false; return waitForEmail(email, password); } console.error(x); $("authErr").textContent = { invalid_credentials: "That email and password don't match.", email_not_confirmed: "Open the link in your email first.", user_already_exists: "You already have an account. Sign in instead.", weak_password: "Pick a longer or less common password.", over_email_send_rate_limit: "Too many emails were sent just now. Try again in an hour.", same_password: "That's your current password. Pick a new one." }[x.code] || "That didn't work. Check the details and try again."; }
   $("authGo").disabled = false;
 };
 function nav() { $("navWalls").hidden = !user; $("navAccount").textContent = user ? "Account" : "Sign in"; }
@@ -441,5 +455,8 @@ sb.auth.onAuthStateChange((event, session) => { user = session?.user ?? null; na
   const hash = location.hash, token = hash.match(/^#claim=([0-9a-f]{64})$/)?.[1], slug = new URLSearchParams(location.search).get("w"), cameFromEmail = hash.includes("access_token="), bad = hash.includes("error_code=");
   user = (await sb.auth.getSession()).data.session?.user ?? null; nav();
   if (token) return claim(token); if (slug) return loadWall(slug); go("start");
-  if (bad) openAuth("in", "That email link has expired or was already used. Sign in, or ask for a new one."); else if (cameFromEmail && !hash.includes("type=recovery")) await arrived();
+  if (bad) openAuth("in", "That email link has expired or was already used. Sign in, or ask for a new one."); else if (cameFromEmail && !hash.includes("type=recovery")) {
+    const elsewhere = user && !read("wall-claim", null) && !(read("wall-pending", false) && read(DRAFT, null)); await arrived();
+    if (elsewhere) { told("Email confirmed", "Started on another device? Go back to it and your wall carries on there. Or close this and make a wall here."); $("auth").showModal(); }
+  }
 })();
