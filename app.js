@@ -83,6 +83,10 @@ function starSign() { const d = dateOf(), k = (d.getMonth() + 1) * 100 + d.getDa
 const still = matchMedia("(prefers-reduced-motion:reduce)");
 function confetti(n = 80) { if (still.matches) return; n *= { calm: 0, party: 2 }[S.wall.mood] ?? 1; const [, , a, b, c] = palette(S.wall.look); for (let i = 0; i < n; i++) { const e = mk("i", "", "bit"); e.style.cssText = `left:${Math.random() * 100}vw;background:${[a, b, c, "#fff"][i % 4]};animation-delay:${Math.random() * .7}s;--x:${Math.random() * 160 - 80}px`; setTimeout(() => e.remove(), 3600); (document.querySelector("dialog[open]") || document.body).append(e); } }
 
+const buzz = p => { if (!still.matches && S.wall.mood !== "calm") navigator.vibrate?.(p); }; // Android only, other phones ignore it
+const phone = matchMedia("(max-width:899px)");
+const replayClass = (e, c) => { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); };
+
 /* Buttons that act as a choice. Built once, then only their pressed state changes. */
 const syncs = [];
 function group(id, items, get, set, draw, after = change) {
@@ -134,6 +138,12 @@ const MOODS = {
 const moodHint = { sweet: "Warm and gentle. Good for anyone.", funny: "Friends are nudged to tease you, kindly.", party: "Dares, high energy and double confetti.", calm: "Quiet words, neat cards, no confetti or movement." };
 let cheering = false, cheerTimer; // everyone on the wall celebrates when the candles go out
 function cheer(on) { clearTimeout(cheerTimer); cheering = on; document.body.classList.toggle("cheer", on); skin(); if (on) cheerTimer = setTimeout(() => cheer(false), 3000); }
+// Tap the birthday person and they jump and say something
+let saysN = 0, saysTimer;
+$("person").onclick = () => {
+  const own = S.owner || !S.slug, day = isDay() ? ["It's my day!", "Best birthday yet!", "Did you see my cake?"] : own ? ["Looking good!", "Is it cake time yet?", "No peeking!"] : ["Hi! Leave me a wish?", "Is it cake time yet?", "I can't wait!", "Don't tell me what you wrote!"];
+  $("says").textContent = day[saysN++ % day.length]; clearTimeout(saysTimer); saysTimer = setTimeout(() => $("says").textContent = "", 2600); replayClass($("person"), "jump"); buzz(15);
+};
 let lastLook = "";
 function skin() {
   const L = S.wall.look, p = palette(L), [uri, w, h] = wallTile(L), k = [.65, 1, 1.5][L.size], root = document.documentElement.style, pg = $("page").style, key = JSON.stringify(L);
@@ -142,7 +152,7 @@ function skin() {
   $("flags").innerHTML = garland(L.hang, p); $("flags").style.height = L.hang === "none" ? "30px" : ""; }
   const f = FONTS[S.wall.font]; $("title").style.setProperty("--tf", `"${f[1]}",sans-serif`); $("title").style.setProperty("--tw", f[2]); $("title").textContent = titleText();
   const c = myCake(); $("cakeArt").innerHTML = svg(c.body, c.box);
-  const m = S.wall.me; $("person").innerHTML = personSvg(cheering ? { ...m, face: "laugh" } : m, p[2]); const wide = $("person").firstChild.viewBox.baseVal.width; $("person").style.setProperty("--w", wide); document.body.classList.toggle("calm", S.wall.mood === "calm"); $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
+  const m = S.wall.me; $("person").innerHTML = personSvg(cheering ? { ...m, face: "laugh" } : m, p[2]); const wide = $("person").firstChild.viewBox.baseVal.width; $("person").style.setProperty("--w", wide); $("person").setAttribute("aria-label", `Say hi to ${S.wall.name.trim() || "the birthday person"}`); document.body.classList.toggle("calm", S.wall.mood === "calm"); $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
   const petNames = [m, m.pet2].filter(p => p.pet !== "none").map(p => p.petName.trim()).filter(Boolean);
   $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts.map(f => f.trim()), petNames.length && `${petNames.join(" and ")}${petNames.at(-1).endsWith("s") ? "'" : "'s"} human`, m.sign && starSign()].filter(Boolean).map(t => mk("span", t))); $("facts").parentElement.classList.toggle("many", $("facts").children.length > 4 || wide > 215);
 }
@@ -163,8 +173,8 @@ function wallView() {
   const list = S.wishes.filter(w => locked(w) ? !printing : S.open && owner && !w.opened ? false : printing === "pub" ? w.pub : true);
   // Typing in the editor redraws the page, so notes are rebuilt only when something on them changed
   const key = JSON.stringify([palette(S.wall.look), S.wall.date, owner, S.open, list.map(w => [w.id, w.opened, w.pub, w.award])]);
-  if (key !== wallKey || wallFrom !== S.wishes) { wallKey = key; wallFrom = S.wishes; $("wall").replaceChildren(...list.map((w, i) => {
-    let e = locked(w) ? envEl(w) : noteEl(w, { heart: true, manage: owner }); e.style.setProperty("--r", [-1.6, 1.2, -.7, 1.8, -1.1, .8][i % 6] + "deg");
+  if (key !== wallKey || wallFrom !== S.wishes) { wallKey = key; wallFrom = S.wishes; $("wall").classList.toggle("sealed", list.length > 1 && list.every(locked)); $("wall").replaceChildren(...list.map((w, i) => {
+    let e = locked(w) ? envEl(w) : noteEl(w, { heart: true, manage: owner }); if (locked(w)) { const env = e; env.onclick = () => { replayClass(env, "wiggle"); buzz([10, 40, 10]); toast(`No peeking! Sealed until ${niceDate(w.capsule ? 1 : 0)}.`); }; } e.style.setProperty("--r", [-1.6, 1.2, -.7, 1.8, -1.1, .8][i % 6] + "deg");
     if (!owner && tokens[w.id]) { const b = mk("button", "Take back my wish", "soft"), box = mk("div", "", "envbox"); b.onclick = () => removeWish(w); box.append(e, b); e = box; } return e;
   })); }
   const btn = (t, f, alt) => { const b = mk("button", t, "btn" + (alt ? " alt" : "")); b.onclick = f; return b; };
@@ -191,13 +201,13 @@ async function loadWall(slug = S.slug, quiet, poll) {
 setInterval(() => { if (idle()) loadWall(S.slug, true, true); }, 30000);
 $("curB").onclick = () => { save("seen-" + S.slug, true); $("curtain").className = "go"; confetti(120); setTimeout(() => $("curtain").close(), 1350); };
 $("curtain").oncancel = () => save("seen-" + S.slug, true);
-$("cake").onclick = () => { const o = $("cake").classList.toggle("out"); $("cakeText").textContent = o ? "Light them again" : "Blow out the candles"; if (o) confetti(); cheer(o); };
+$("cake").onclick = () => { const o = $("cake").classList.toggle("out"); $("cakeText").textContent = o ? "Light them again" : "Blow out the candles"; if (o) { confetti(); buzz([30, 40, 80]); } cheer(o); };
 
 /* Setup in three steps, with the real wall as the live preview */
 function setup(n) { step = n; document.body.classList.add("setup"); $("panel").hidden = false; $("panel").scrollTop = 0; show("wallpage"); if (screen === "start") screen = "owner"; change(); if (n === 3) fillShare($("step3").querySelector(".sharebox")); $("panelT").focus({ preventScroll: true }); }
 // Keep the thing being edited in view above the panel on small screens
-function showEdited() { const e = { me: "person", cake: "cakeArt", title: "title" }[tab]; if (matchMedia("(max-width:899px)").matches) scrollTo(0, e ? $(e).getBoundingClientRect().top + scrollY - 16 : 0); }
-function personalize(t) { tab = t; setup(2); showEdited(); const p = $("panel"); if (t !== "wall") p.scrollTop = $("tabs").offsetTop - 10; }
+function showEdited() { const e = { me: "person", cake: "cakeArt", title: "title" }[tab]; if (phone.matches) scrollTo(0, e ? $(e).getBoundingClientRect().top + scrollY - 16 : 0); }
+function personalize(t) { tab = t; setup(2); showEdited(); showPicked(); const p = $("panel"); if (t !== "wall" && !phone.matches) p.scrollTop = $("tabs").offsetTop - 10; }
 document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => personalize(b.dataset.edit));
 function closeSetup() {
   if (S.slug && S.saved) { if (!S.wall.name.trim()) S.wall.name = S.saved.name; if (!dateOk()) S.wall.date = S.saved.date; } // never leave a wall without a name or a real date
@@ -210,7 +220,7 @@ function steps() {
   $("quizBox").hidden = !S.wall.quiz.on; $("quizHint").textContent = quizQs().length ? "" : "Friends see the quiz once one question has two answers filled in.";
   $("sealHint").textContent = self ? `Wishes stay sealed until ${niceDate()}. Not even you can peek.` : `You can check wishes early. On ${niceDate()} you send a secret link, and the wall becomes theirs.`;
   { const t = S.wall.cake.tiers; $("tierHint").textContent = `At 5 wishes your cake grows to ${t + 1} layers, and at 10 wishes to ${t + 2}. Every friend also adds a treat.`; }
-  document.querySelectorAll("[data-tab]").forEach(e => e.hidden = e.dataset.tab !== tab); { const k = pet().pet; $("petBox").hidden = k === "none"; $("coatBox").hidden = k === "fish"; $("finBox").hidden = k !== "fish"; $("markBox").hidden = !["cat", "dog"].includes(k); $("earBox").hidden = k !== "dog"; }
+  document.querySelectorAll("#step2 [data-tab]").forEach(e => e.hidden = e.dataset.tab !== tab); $("themeBox").classList.toggle("off", tab !== "wall"); { const k = pet().pet; $("petBox").hidden = k === "none"; $("coatBox").hidden = k === "fish"; $("finBox").hidden = k !== "fish"; $("markBox").hidden = !["cat", "dog"].includes(k); $("earBox").hidden = k !== "dog"; }
 }
 $("next").onclick = async () => {
   if (step === 1) { const w = S.wall; if (!w.name.trim() || !w.date) { toast("Add a name and a birthday first."); return $(w.name.trim() ? "fDate" : "fName").focus(); } if (!$("fDate").disabled && !dateOk()) { toast(WHY.bad_date); return $("fDate").focus(); } }
@@ -245,7 +255,9 @@ const themeLook = t => { const [color, pattern, mode, size, hang] = THEMES[t][1]
 const themeBtns = group("themes", named(THEMES), () => W().theme, t => { const [flavour, icing, topping] = THEMES[t][2]; Object.assign(W(), { theme: t, look: themeLook(t), font: THEMES[t][3] }); Object.assign(W().cake, { flavour, icing, topping }); }, (b, v, l) => b.append(mk("i"), l));
 const tile = (e, look, k = .42) => { const [u, w, h] = wallTile(look); e.style.cssText = `background:${palette(look)[1]} url("${u}") 0 0/${w * k}px ${h * k}px`; };
 themeBtns.forEach(([b, t]) => tile(b.firstChild, themeLook(t)));
-group("tabs", [["wall", "Wall"], ["cake", "Cake"], ["me", "About me"], ["title", "Title"], ["mood", "Mood"], ["quiz", "Quiz"]], () => tab, v => { tab = v; showEdited(); });
+group("tabs", [["wall", "Wall"], ["cake", "Cake"], ["me", "About me"], ["title", "Title"], ["mood", "Mood"], ["quiz", "Quiz"]], () => tab, v => { tab = v; if (phone.matches) $("panel").scrollTop = 0; showEdited(); }, null, () => { change(); showPicked(); });
+// Long choice rows slide sideways on phones, so bring the chosen one into view
+function showPicked() { document.querySelectorAll("#panel .pill").forEach(r => { const b = r.querySelector("[aria-pressed=true]"); if (b && r.scrollWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - r.offsetLeft - 40; }); }
 const tweak = f => v => { f(v); W().theme = ""; };
 group("cols", named(COLORS), () => W().look.color, tweak(v => W().look.color = v), swatch(v => COLORS[v][1]));
 function anyColour(id, start, set, after = change) { const l = mk("label"), i = mk("input"); i.type = "color"; i.value = start; i.setAttribute("aria-label", "Any colour"); l.title = "Any colour"; l.append(i); i.oninput = () => { set(i.value); after(); }; $(id).append(l); }
@@ -293,7 +305,7 @@ const draft = () => {
   syncs.forEach(f => f()); $("wDraw").hidden = D.kind !== "doodle"; $("wSongBox").hidden = D.kind !== "song"; $("wWhenBox").hidden = D.kind !== "memory";
   $("wMsgL").textContent = { note: "Your wish", doodle: "Add a caption (optional)", song: "Why this song? (optional)", memory: "What happened?", coupon: "What's it good for?" }[D.kind];
   $("miniAdd").hidden = !!D.mini; $("miniBox").hidden = !D.mini; $("miniPic").innerHTML = D.mini ? personSvg(D.mini, palette(S.wall.look)[2], "Your mini character") : "";
-  const n = noteEl({ ...D, m: D.m || (D.kind === "doodle" && D.art.length ? "" : "Your words go here…") }); $("preview").replaceChildren(n); paintDoodle($("pad"), D.art); $("wUndo").disabled = !D.art.length;
+  const n = noteEl({ ...D, m: D.m || (D.kind === "doodle" && D.art.length ? "" : "Your words go here…") }); $("preview").replaceChildren(n); $("wMsg").style.setProperty("--p", PAPERS[D.paper][1]); paintDoodle($("pad"), D.art); $("wUndo").disabled = !D.art.length;
 };
 group("wKind", named(KINDS), () => D.kind, v => { D.kind = v; if (v === "coupon") D.shape = "ticket"; else if (D.shape === "ticket") D.shape = "straight"; $("ideaText").textContent = ""; $("wErr").textContent = ""; }, null, draft);
 group("wPaper", named(PAPERS), () => D.paper, v => D.paper = v, (b, v) => { b.style.background = v === "lined" ? "repeating-linear-gradient(#fff 0 8px,#7db0d8 8px 9px)" : v === "graph" ? "conic-gradient(#fff 90deg,#cfe6df 0 180deg,#fff 0 270deg,#cfe6df 0) 0 0/16px 16px" : PAPERS[v][1]; }, draft);
@@ -323,8 +335,8 @@ $("wishForm").onsubmit = async e => {
     const { n, kind, m, paper, shape, tape, stickers, art, song, link, when, treat, capsule, mini } = D;
     const id = await rpc("post_wish", { p_slug: S.slug, p: { n, kind, m, paper, shape, tape, stickers, art: kind === "doodle" ? art : [], song: kind === "song" ? song : "", link: kind === "song" ? link : "", when: kind === "memory" ? when : "", treat, capsule, mini }, p_token: token });
     if (mini) save("wall-mini", mini); else forget("wall-mini");
-    tokens[id] = token; save("wall-tokens", tokens); D = blank(); D.n = n; ["wMsg", "wSong", "wLink", "wWhen"].forEach(i => $(i).value = ""); $("ideaText").textContent = ""; $("wCap").checked = false; $("wish").close();
-    if (!await loadWall(S.slug, true)) S.total++; $("sentP").textContent = capsule ? `Your time capsule opens on ${niceDate(1)}. Your treat is already on the cake.` : `${nameOf()} ${isDay() ? "can open it now" : `will open it on ${niceDate()}`}. That's ${S.total} ${S.total === 1 ? "wish" : "wishes"} so far. Who else should be on this wall?`; $("sent").showModal(); confetti();
+    tokens[id] = token; save("wall-tokens", tokens); $("sentEnv").replaceChildren(envEl({ ...D, capsule: false })); D = blank(); D.n = n; ["wMsg", "wSong", "wLink", "wWhen"].forEach(i => $(i).value = ""); $("ideaText").textContent = ""; $("wCap").checked = false; $("wish").close();
+    if (!await loadWall(S.slug, true)) S.total++; $("sentP").textContent = capsule ? `Your time capsule opens on ${niceDate(1)}. Your treat is already on the cake.` : `${nameOf()} ${isDay() ? "can open it now" : `will open it on ${niceDate()}`}. That's ${S.total} ${S.total === 1 ? "wish" : "wishes"} so far. Who else should be on this wall?`; $("sent").showModal(); confetti(); buzz([20, 60, 40]);
   } catch (x) { const t = why(x); bad(t); if (!$("wish").open) toast(t); } finally { busy--; go1.disabled = false; go1.textContent = sealed; }
 };
 $("invite").onclick = () => { $("sent").close(); openShare(); }; $("mine").onclick = () => { $("sent").close(); goHome(); };
@@ -359,7 +371,7 @@ function fillShare(box) {
     const cv = mk("canvas"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Story image with the title, cake and a QR code"); const side = mk("div", "", "stack"), wa = mk("a", "WhatsApp", "btn"), img = mk("button", "Share story image", "btn alt"), qr = mk("div", "", "qr");
     wa.href = "https://wa.me/?text=" + encodeURIComponent(shareText()); wa.target = "_blank"; wa.rel = "noopener noreferrer"; wa.style.cssText = "text-decoration:none;text-align:center";
     img.onclick = () => shareCanvas(cv, `${slug()}-birthday-wall.png`, shareText());
-    const grid = mk("div", "", "sharegrid"); side.append(wa, img, qr); grid.append(cv, side); box.replaceChildren(link, grid); if (S.owner && S.wall.kind === "surprise" && !S.claimed) box.append(claimBox());
+    const grid = mk("div", "", "sharegrid"); side.append(wa, img); if (navigator.share && phone.matches) { const more = mk("button", "Other apps", "btn alt"); more.type = "button"; more.onclick = () => navigator.share({ text: shareText() }).catch(e => { if (e.name !== "AbortError") toast("Couldn't open sharing. Copy the link instead."); }); wa.after(more); } side.append(qr); grid.append(cv, side); box.replaceChildren(link, grid); if (S.owner && S.wall.kind === "surprise" && !S.claimed) box.append(claimBox());
     try { qr.innerHTML = qrModules().createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch (e) { console.error(e); } img.disabled = true; story(cv).then(() => img.disabled = false, e => { console.error(e); cv.hidden = true; img.hidden = true; });
 }
 async function shareCanvas(cv, name, text) {
@@ -381,8 +393,8 @@ function openWishes() { $("opener").showModal(); nextWish(); }
 function nextWish() {
   const left = S.wishes.filter(w => !w.opened && !locked(w)), w = left.at(-1), st = $("stage"); $("count").textContent = left.length ? `${left.length} to open` : "All opened";
   if (!w) { const b = mk("div", "", "sayit"), r = mk("div", "", "row"), a = mk("button", "See my wall", "btn"), k = mk("button", "Play my recap", "btn alt"), caps = S.wishes.filter(locked).length; a.onclick = () => $("opener").close(); k.onclick = () => { $("opener").close(); openRecap(); }; r.append(a, k); b.append(mk("h2", "That's everyone who loves you"), mk("p", `${S.total - caps} ${S.total - caps === 1 ? "wish" : "wishes"}, all yours to keep.${caps ? ` Plus ${caps} locked until next year.` : ""}`), r); st.replaceChildren(b); confetti(120); return; }
-  const e = envEl(w, "button"); e.setAttribute("aria-label", `Open the wish from ${w.n}`); st.replaceChildren(e, mk("p", "")); e.focus();
-  e.onclick = () => { if (e.classList.contains("open")) return; e.classList.add("open"); setTimeout(() => { if (!$("opener").open || !e.isConnected) return; const n = noteEl(w), r = mk("div", "", "row"), pub = mk("button", "Put it on the wall", "btn"), priv = mk("button", "Keep it private", "btn alt"); const pick = async v => { pub.disabled = priv.disabled = true; if (await setWish(w, { opened: true, pub: v })) nextWish(); else pub.disabled = priv.disabled = false; }; pub.onclick = () => pick(true); priv.onclick = () => pick(false); r.append(pub, priv); st.replaceChildren(n, r); pub.focus(); confetti(30); const cv = n.querySelector("canvas"); if (cv) replay(cv, w.art); }, 550); };
+  const e = envEl(w, "button"); e.setAttribute("aria-label", `Open the wish from ${w.n}`); e.classList.add("invite"); st.replaceChildren(e, mk("p", "Tap to open", "taphint")); e.focus();
+  e.onclick = () => { if (e.classList.contains("open")) return; e.classList.add("open"); buzz(25); setTimeout(() => { if (!$("opener").open || !e.isConnected) return; const n = noteEl(w), r = mk("div", "", "row"), pub = mk("button", "Put it on the wall", "btn"), priv = mk("button", "Keep it private", "btn alt"); const pick = async v => { pub.disabled = priv.disabled = true; if (await setWish(w, { opened: true, pub: v })) nextWish(); else pub.disabled = priv.disabled = false; }; pub.onclick = () => pick(true); priv.onclick = () => pick(false); r.append(pub, priv); st.replaceChildren(n, r); pub.focus(); confetti(30); const cv = n.querySelector("canvas"); if (cv) replay(cv, w.art); }, 550); };
 }
 $("opener").addEventListener("close", change);
 

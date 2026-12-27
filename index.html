@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Make a birthday wall, send one link, and let friends fill it with wishes that stay sealed until the day.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="Make a birthday wall, send one link, and let friends fill it with wishes that stay sealed until the day.">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://ehpejrksjzwjuebdgwoj.supabase.co; base-uri 'none'; form-action 'none'">
 <meta property="og:title" content="A birthday wall is waiting for your wish"><meta property="og:description" content="Leave a note, a doodle or a memory. It stays sealed until the day.">
 <title>Birthday Wall</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎂</text></svg>">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Shantell+Sans:wght@400;600&family=Reenie+Beanie&family=Pacifico&family=Shrikhand&family=Pixelify+Sans:wght@600&family=Chango&family=Bagel+Fat+One&family=Permanent+Marker&family=Kaushan+Script&family=Bangers&family=DM+Serif+Display&family=Special+Elite&family=Rye&family=Chicle&display=swap">
-<link rel="stylesheet" href="style.css?v=e47e8650"></head><body>
+<link rel="stylesheet" href="style.css?v=e872a60f"></head><body>
 <nav class="top" aria-label="Main"><a href="./" id="home">Birthday Wall</a><div><button id="navWalls" hidden>My walls</button><button id="navAccount">Sign in</button></div></nav>
 <div id="page">
   <svg id="flags" viewBox="0 0 1400 90" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
@@ -16,7 +16,7 @@
   <section id="gone" hidden><div class="startcard paper"><i class="tape"></i><h1 id="goneT"></h1><p id="goneP"></p><button class="btn" id="goneB"></button></div></section>
   <section id="wallpage" hidden>
     <div class="hero">
-      <div class="who"><div id="person"></div><div id="facts"></div><button class="edit" data-edit="me">Edit character</button></div>
+      <div class="who"><p id="says" role="status"></p><button id="person" type="button"></button><div id="facts"></div><button class="edit" data-edit="me">Edit character</button></div>
       <div class="label paper"><i class="tape"></i><h1 id="title"></h1><p id="sub"></p><button class="edit" data-edit="title">Edit title</button></div>
       <div class="cakebox"><button id="cake"><span id="cakeArt"></span><span id="cakeText">Blow out the candles</span></button><button class="edit" data-edit="cake">Edit cake</button></div>
     </div>
@@ -40,7 +40,7 @@
     <p class="hint" id="sealHint"></p>
   </div>
   <div id="step2" hidden>
-    <h3>Start with a theme</h3><div class="themes" id="themes"></div>
+    <div id="themeBox"><h3>Start with a theme</h3><div class="themes" id="themes"></div></div>
     <div class="tabs" id="tabs" aria-label="What to change"></div>
     <div data-tab="wall"><h3>Colour</h3><div class="sw" id="cols"></div><h3>Background</h3><div class="pats" id="pats"></div><h3>Picture colours</h3><div class="pill" id="modes"></div><h3>Picture size</h3><div class="pill" id="sizes"></div><h3>Hang across the top</h3><div class="pill" id="hang"></div></div>
     <div data-tab="cake"><h3>Flavour</h3><div class="pill" id="flavour"></div><h3>Icing</h3><div class="pill" id="icing"></div><h3>Topping</h3><div class="pill" id="topping"></div><h3>Layers to start with</h3><div class="pill" id="tiers"></div><p class="hint" id="tierHint"></p><label class="check"><input type="checkbox" id="fSprinkles"> Sprinkles</label></div>
@@ -71,10 +71,10 @@
     <label class="check"><input type="checkbox" id="wCap"> Time capsule: lock it until next year</label>
     <details><summary>Dress it up</summary><h3>Paper</h3><div class="sw" id="wPaper"></div><h3>Shape</h3><div class="pill" id="wShape"></div><h3>Tape</h3><div class="pill" id="wTape"></div><h3>Stickers (up to 3)</h3><div class="pics" id="wStick"></div></details>
   </div></div>
-  <p class="hint" id="wishHint"></p><p class="err" id="wErr" role="alert"></p><div class="row end"><button class="btn">Seal it and send</button></div>
+  <p class="hint" id="wishHint"></p><div class="send"><p class="err" id="wErr" role="alert"></p><div class="row end"><button class="btn">Seal it and send</button></div></div>
 </form></dialog>
 
-<dialog id="sent" class="paper" aria-labelledby="sentT"><h2 id="sentT">Sealed!</h2><p id="sentP"></p><div class="stack"><button class="btn" id="invite">Invite another friend</button><button class="btn alt" id="mine">Make my own birthday wall</button><button class="soft" data-close>Back to the wall</button></div></dialog>
+<dialog id="sent" class="paper" aria-labelledby="sentT"><div id="sentEnv" aria-hidden="true"></div><h2 id="sentT">Sealed!</h2><p id="sentP"></p><div class="stack"><button class="btn" id="invite">Invite another friend</button><button class="btn alt" id="mine">Make my own birthday wall</button><button class="soft" data-close>Back to the wall</button></div></dialog>
 <dialog id="share" class="paper" aria-labelledby="shareT"><div class="between"><h2 id="shareT">Share the wall</h2><button class="soft" data-close>Close</button></div><div class="sharebox"></div></dialog>
 <dialog id="keep" class="paper" aria-labelledby="keepT"><div class="between"><h2 id="keepT">Keep it forever</h2><button class="soft" data-close>Close</button></div><p>Your print window opens. Choose "Save as PDF" there, or print it.</p><div class="stack"><button class="btn" id="printPub">Wishes on the wall</button><button class="btn alt" id="printAll">Everything, private ones too</button></div></dialog>
 <dialog id="award" class="paper" aria-labelledby="awardT"><div class="between"><h2 id="awardT">Give an award</h2><button class="soft" data-close>Close</button></div><p id="awardP"></p><div class="pill" id="awards" aria-label="Awards"></div><label for="awardOwn" style="margin-top:1rem">Or invent one</label><input class="f" id="awardOwn" maxlength="26" placeholder="Worst singer, best friend"><div class="row end"><button class="soft" id="awardNone">No award</button><button class="btn" id="awardOk">Pin it on</button></div></dialog>
@@ -89,4 +89,4 @@
 <dialog id="reportDlg" class="paper" aria-labelledby="repT"><form id="reportForm"><h2 id="repT">Report this wall</h2><label for="repW" style="margin-top:1rem">What's wrong?</label><textarea class="f" id="repW" rows="3" maxlength="500" required></textarea><div class="row end"><button type="button" class="soft" data-close>Cancel</button><button class="btn">Send report</button></div></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="config.js?v=e43b8d48"></script><script src="art.js?v=13768899"></script><script src="app.js?v=9867fb56"></script></body></html>
+<script src="config.js?v=e43b8d48"></script><script src="art.js?v=13768899"></script><script src="app.js?v=9e9ee1e0"></script></body></html>
