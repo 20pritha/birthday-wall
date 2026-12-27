@@ -65,43 +65,50 @@ function garland(kind, [, , a, b, d]) {
 
 /* Cake */
 const FLAVOURS = { vanilla: ["Vanilla", "#ffe9c7"], chocolate: ["Chocolate", "#80503a"], strawberry: ["Strawberry", "#f7a8b8"], matcha: ["Matcha", "#b9d08c"], velvet: ["Red velvet", "#b23a4c"], blueberry: ["Blueberry", "#a9a4dc"] };
-const ICINGS = { cream: ["Cream", "#ffffff"], pink: ["Pink", "#ff9dbb"], choco: ["Chocolate", "#5b3426"], blue: ["Blue", "#8fcdf0"], butter: ["Butter", "#ffdf7e"], mint: ["Mint", "#a6e3cd"] };
+const ICINGS = { cream: ["Cream", "#fffaf2"], butter: ["Buttercream", "#ffe59a"], lemon: ["Lemon", "#fff07a"], peach: ["Peach", "#ffbd94"], caramel: ["Caramel", "#d99a55"], mocha: ["Mocha", "#a67c61"], choco: ["Chocolate", "#5b3426"], pink: ["Strawberry", "#ff9dbb"], raspberry: ["Raspberry", "#d94f80"], velvet: ["Red velvet", "#b02f44"], blue: ["Blueberry", "#8d8ad6"], lavender: ["Lavender", "#cdb9f0"], mint: ["Mint", "#a6e3cd"], pistachio: ["Pistachio", "#bfd28f"] };
+// Drawn with their base at (x, y), about 22 wide
 const TOPPINGS = {
   cherries: ["Cherries", (x, y) => path(`M${x} ${y - 14}q3-10 12-13`, "none", 'stroke="#4b7a1e" stroke-width="2.5"') + circ(x, y - 8, 8, "#d92f4b") + circ(x - 3, y - 11, 2, "#fff")],
-  berries: ["Strawberries", (x, y) => path(`M${x - 9} ${y - 13}q9-7 18 0q-1 13-9 17q-8-4-9-17z`, "#e23b53") + path(`M${x - 8} ${y - 14}l4-5 4 3 4-3 4 5-8 3z`, "#4b9a4a")],
-  stars: ["Stars", (x, y) => `<g transform="translate(${x - 11} ${y - 20}) scale(.22)">${PIC.stars[1]("#ffc933")}</g>`],
-  hearts: ["Hearts", (x, y) => `<g transform="translate(${x - 11} ${y - 20}) scale(.22)">${PIC.hearts[1]("#ff5f86")}</g>`],
-  flowers: ["Flowers", (x, y) => `<g transform="translate(${x - 12} ${y - 20}) scale(.24)">${PIC.flowers[1]("#ffffff", "#ffc933")}</g>`],
-  donuts: ["Donuts", (x, y) => circ(x, y - 10, 10, "#c98a4b") + circ(x, y - 10.5, 8.6, "#ff9dc4") + circ(x, y - 10, 3.4, "#fff3e0") + circ(x - 5, y - 14, 1.3, "#fff") + circ(x + 5, y - 7, 1.3, "#ffe27d")],
-  macarons: ["Macarons", (x, y) => oval(x, y - 14, 10, 5.5, "#b6a1ec") + `<rect x="${x - 9}" y="${y - 12}" width="18" height="4" rx="2" fill="#fff"/>` + oval(x, y - 6, 10, 5, "#a48be0")],
+  berries: ["Strawberries", (x, y) => path(`M${x - 9} ${y - 13}q9-7 18 0q-1 13-9 17q-8-4-9-17z`, "#e23b53") + [[-4, -8], [3, -9], [0, -4]].map(([a, b]) => circ(x + a, y + b, 1, "#ffe27d")).join("") + path(`M${x - 8} ${y - 14}l4-5 4 3 4-3 4 5-8 3z`, "#4b9a4a")],
+  blueberries: ["Blueberries", (x, y) => [[-6, -5], [6, -5], [0, -13]].map(([a, b]) => circ(x + a, y + b, 6.3, "#4c5cae") + circ(x + a, y + b - 1, 2.4, "#2f3a7d") + circ(x + a - 2.5, y + b - 3, 1.3, "#c3cbf5")).join("")],
+  raspberries: ["Raspberries", (x, y) => [[-5, -13], [0, -14], [5, -13], [-6.5, -9], [0, -9], [6.5, -9], [-4, -4.5], [4, -4.5], [0, -1.5]].map(([a, b]) => circ(x + a, y + b, 3.6, "#c22f5e") + circ(x + a - 1, y + b - 1, 1.1, "#f08fb0")).join("") + path(`M${x - 6} ${y - 17}l6-4 6 4-6 2z`, "#4b9a4a")],
+  cream: ["Whipped cream", (x, y) => oval(x, y - 4, 11, 5.5, "#fffdf8", 'stroke="#dccfc4" stroke-width="1.2"') + oval(x, y - 10, 8, 4.8, "#fffdf8", 'stroke="#dccfc4" stroke-width="1.2"') + path(`M${x - 5} ${y - 14}Q${x - 2} ${y - 17} ${x + 1} ${y - 23}Q${x + 6} ${y - 17} ${x + 5} ${y - 13}Q${x} ${y - 10} ${x - 5} ${y - 14}Z`, "#fffdf8", 'stroke="#dccfc4" stroke-width="1.2"')],
+  shards: ["Chocolate shards", (x, y) => path(`M${x - 10} ${y}L${x - 8} ${y - 17}L${x - 1} ${y - 13}L${x - 2} ${y}Z`, "#6b3d2a") + path(`M${x - 2} ${y}L${x + 3} ${y - 24}L${x + 8} ${y - 10}L${x + 7} ${y}Z`, "#4a281c") + path(`M${x + 3} ${y - 24}L${x + 8} ${y - 10}L${x + 5} ${y - 9}Z`, "#8a5640")],
+  cookies: ["Cookies", (x, y) => circ(x, y - 10, 10.5, "#c98d4f") + circ(x - 1, y - 11, 8.8, "#dca667") + [[-5, -13], [2, -16], [4, -9], [-3, -6]].map(([a, b]) => circ(x + a, y + b, 2, "#4a281c")).join("")],
+  wafers: ["Wafer rolls", (x, y) => [[-5, -14], [5, 14]].map(([a, r]) => `<g transform="rotate(${r} ${x} ${y})"><rect x="${x + a - 3.5}" y="${y - 26}" width="7" height="26" rx="2" fill="#dba765"/>` + path(`M${x + a - 3.5} ${y - 18}l7-5M${x + a - 3.5} ${y - 10}l7-5M${x + a - 3.5} ${y - 2}l7-5`, "none", 'stroke="#6b3d2a" stroke-width="2"') + "</g>").join("")],
+  citrus: ["Orange slices", (x, y) => circ(x, y - 10, 11, "#f58a1f") + circ(x, y - 10, 9, "#fff1d6") + [0, 60, 120, 180, 240, 300].map(r => `<path d="M${x} ${y - 11.2}L${x - 3.2} ${y - 17.4}Q${x} ${y - 19} ${x + 3.2} ${y - 17.4}Z" fill="#ffa640" transform="rotate(${r} ${x} ${y - 10})"/>`).join("")],
+  flowers: ["Edible flowers", (x, y) => `<g transform="translate(${x - 12} ${y - 20}) scale(.24)">${PIC.flowers[1]("#ffffff", "#ffc933")}</g>`],
   none: ["Nothing", () => ""]
 };
 const TREATS = { ...Object.fromEntries(Object.entries(TOPPINGS).filter(([k]) => k !== "none")), candle: ["Candle", (x, y) => `<rect x="${x - 3}" y="${y - 17}" width="6" height="17" rx="1.5" fill="#5fb6e8"/>` + `<g transform="translate(${x} ${y - 17}) scale(.5)">${FLAME(0, 0)}</g>`] };
 const FLAME = (x, y) => path(`M${x} ${y - 24}c9 12 9 22 0 24c-9-2-9-12 0-24z`, "#ffb52e", 'class="flame"');
 // Each friend adds one treat; the newest ones that fit are shown.
 function cakeSvg(c, age, showAge, treats = []) {
-  const rows = [6, 4, 3].slice(0, c.tiers), queue = treats.slice(-rows.reduce((a, b) => a + b, 0));
-  const body = FLAVOURS[c.flavour][1], ice = ICINGS[c.icing][1], n = c.tiers, W = 260, H = 300, plate = 278, th = 52;
+  const n = c.tiers, W = 260, H = 300, plate = 278, th = n > 3 ? 46 : 52, shrink = n > 3 ? 120 / (n - 1) : 50, wide = i => 196 - i * shrink;
+  const rows = Array.from({ length: n }, (_, i) => Math.floor(wide(i) / 32)), queue = treats.slice(-rows.reduce((a, b) => a + b, 0));
+  const body = FLAVOURS[c.flavour][1], ice = ICINGS[c.icing][1], digits = showAge && age ? String(age) : "";
   let s = oval(130, plate, 122, 13, "#ffffff") + oval(130, plate - 2, 108, 8, "#e9dfe6");
   const dot = ["#ff5f86", "#ffc933", "#5fb6e8", "#5aa469"];
   let top = plate - 4;
   for (let i = 0; i < n; i++) {
-    const w = 196 - i * 50, x = 130 - w / 2, y = top - th;
+    const w = wide(i), x = 130 - w / 2, y = top - th;
     s += path(`M${x} ${y + 6}h${w}v${th - 10}q${-w / 2} 14 ${-w} 0z`, body) + path(`M${x} ${y + th - 12}q${w / 2} 14 ${w} 0v8q${-w / 2} 14 ${-w} 0z`, "#00000014");
     const k = Math.round(w / 25), step = w / k; let d = `M${x} ${y + 8}Q130 ${y - 6} ${x + w} ${y + 8}v8`;
     for (let j = 0; j < k; j++) d += `q${-step / 2} ${j % 2 ? 15 : 25} ${-step} 0`;
-    s += path(d + "z", ice);
+    s += path(d + "z", mix(ice, "#2a1626", .28), 'transform="translate(0 2)" opacity=".55"') + path(d + "z", ice);
     const here = queue.splice(0, rows[i]);
     here.forEach((t, j) => { if (TREATS[t]) s += TREATS[t][1](130 + (j - (here.length - 1) / 2) * 30, y + th - 3); });
     if (c.sprinkles && !here.length) for (let j = 0; j < k; j++) s += `<rect x="${x + step * (j + .5) - 4}" y="${y + 36 + (j % 2) * 5}" width="8" height="3.5" rx="1.7" fill="${dot[(j + i) % 4]}" transform="rotate(${j * 47} ${x + step * (j + .5)} ${y + 38})"/>`;
-    if (i < n - 1) for (const e of [x + 12, x + w - 12]) s += TOPPINGS[c.topping][1](e, y + 8);
-    else for (const e of [x + 13, x + w - 13]) s += TOPPINGS[c.topping][1](e, y + 8);
+    // Toppings sit on each ledge, and on the top layer as far in as the candles
+    const inner = digits ? digits.length * 13 + 12 : 40, spots = [];
+    for (let e = 12; e < w / 2 - (i < n - 1 ? wide(i + 1) / 2 - 4 : inner); e += 23) spots.push(e);
+    if (!spots.length) spots.push(8);
+    for (const e of spots.reverse()) for (const q of [x + e, x + w - e]) s += TOPPINGS[c.topping][1](q, y + 8 - (e > 12 ? 3 : 0));
     top = y + 4;
   }
-  const digits = showAge && age ? String(age) : "";
   if (digits) [...digits].forEach((ch, i) => { const x = 130 + (i - (digits.length - 1) / 2) * 25; s += FLAME(x, top - 41) + `<text x="${x}" y="${top}" text-anchor="middle" font-family="Grandstander, sans-serif" font-weight="800" font-size="50" fill="${["#ff5f86", "#2f8fd0", "#3f9a5a"][i % 3]}" stroke="#fff" stroke-width="5" paint-order="stroke">${ch}</text>`; });
   else [-22, 0, 22].forEach((dx, i) => { s += `<rect x="${125 + dx}" y="${top - 34}" width="10" height="36" rx="2" fill="${["#5aa469", "#ff5f86", "#2f8fd0"][i]}"/>` + FLAME(130 + dx, top - 36); });
-  const y0 = Math.max(0, top - 74);
+  const y0 = top - 74;
   return { box: `0 ${y0} ${W} ${H - y0}`, w: W, h: H - y0, body: s };
 }
 

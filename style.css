@@ -91,3 +91,4 @@ dialog{border:0;border-radius:6px;color:var(--ink);padding:1.3rem;width:min(480p
 .minirow{display:flex;gap:1rem;align-items:center;margin-bottom:.6rem}#miniPic{flex:0 0 96px}#miniPic svg{display:block;width:100%}.minirow .hint{margin:.5rem 0 0}
 .cheer:not(.calm) #person svg,.cheer:not(.calm) .mini svg{animation:hop .5s ease-in-out var(--d,0s) 5 alternate}@keyframes hop{to{transform:translateY(-14px) rotate(2deg)}}
 @media(prefers-reduced-motion:reduce){.cheer:not(.calm) #person svg,.cheer:not(.calm) .mini svg{animation:none}}
+.dot{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:.45rem;vertical-align:-3px;box-shadow:inset 0 0 0 1px #3a223344}.pic{display:inline-block;width:24px;margin-right:.35rem;vertical-align:-7px}.pic svg{display:block;width:100%}

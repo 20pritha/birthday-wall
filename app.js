@@ -5,9 +5,9 @@ const any = l => l[Math.floor(Math.random() * l.length)], svg = (body, box = "0 
 const PAPERS = { yellow: ["Yellow", "#ffe27d"], lined: ["Lined", "#ffffff"], graph: ["Graph", "#ffffff"], mint: ["Mint", "#c4ead2"], rose: ["Rose", "#ffd0da"], sky: ["Sky", "#cbe6f7"], lilac: ["Lilac", "#e2d6f7"], kraft: ["Kraft", "#d9b182"] };
 const FONTS = { round: ["Bouncy", "Grandstander", 800], script: ["Script", "Pacifico", 400], retro: ["Retro", "Shrikhand", 400], chunky: ["Chunky", "Chango", 400], pixel: ["Pixel", "Pixelify Sans", 600], hand: ["Handwritten", "Reenie Beanie", 400] };
 const THEMES = {
-  berry: ["Berry Hearts", ["berry", "hearts", "soft", 1, "flags"], ["strawberry", "cream", "hearts"], "round"], teddy: ["Teddy Picnic", ["butter", "teddies", "bright", 1, "flags"], ["vanilla", "pink", "berries"], "round"],
-  night: ["Starry Night", ["night", "stars", "bright", 0, "lights"], ["blueberry", "cream", "stars"], "script"], maple: ["Autumn Maple", ["kraft", "maple", "bright", 1, "maple"], ["chocolate", "butter", "cherries"], "retro"],
-  bloom: ["Garden Party", ["garden", "flowers", "bright", 1, "lights"], ["matcha", "cream", "flowers"], "script"], sky: ["Balloon Sky", ["sky", "balloons", "bright", 2, "balloons"], ["vanilla", "blue", "stars"], "chunky"],
+  berry: ["Berry Hearts", ["berry", "hearts", "soft", 1, "flags"], ["strawberry", "cream", "berries"], "round"], teddy: ["Teddy Picnic", ["butter", "teddies", "bright", 1, "flags"], ["vanilla", "pink", "berries"], "round"],
+  night: ["Starry Night", ["night", "stars", "bright", 0, "lights"], ["blueberry", "cream", "blueberries"], "script"], maple: ["Autumn Maple", ["kraft", "maple", "bright", 1, "maple"], ["chocolate", "butter", "cherries"], "retro"],
+  bloom: ["Garden Party", ["garden", "flowers", "bright", 1, "lights"], ["matcha", "cream", "flowers"], "script"], sky: ["Balloon Sky", ["sky", "balloons", "bright", 2, "balloons"], ["vanilla", "blue", "raspberries"], "chunky"],
   retro: ["Retro Diner", ["cherry", "stripes", "soft", 1, "stars"], ["velvet", "cream", "cherries"], "retro"], snow: ["Snowy Woods", ["mint", "trees", "soft", 1, "lights"], ["chocolate", "mint", "berries"], "hand"], bunny: ["Bunny Hop", ["lilac", "bunnies", "soft", 1, "hearts"], ["strawberry", "pink", "flowers"], "round"]
 };
 const TITLES = ["Happy birthday, {name}!", "It's {name} Day", "¡Feliz cumpleaños, {name}!", "Joyeux anniversaire, {name} !", "जन्मदिन मुबारक, {name}!", "Selamat ulang tahun, {name}!", "Feliz aniversário, {name}!"];
@@ -20,7 +20,7 @@ const hue = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: 
 const newChar = o => ({ skin: 2, eyes: "brown", hair: "short", hairColor: 0, face: "happy", outfit: "#ffc933", clothes: "tee", hold: "none", extras: [], ...o });
 const newPet = () => ({ pet: "none", coat: "white", marks: "plain", ears: "floppy", collar: "#e2405c", fin: "orange", petName: "" });
 const blankWall = kind => ({ kind, name: "", date: soon(), age: "", showAge: true, title: TITLES[0], font: "round", theme: "berry", mood: "sweet",
-  look: { color: "berry", pattern: "hearts", mode: "soft", size: 1, hang: "flags" }, cake: { flavour: "strawberry", icing: "cream", topping: "hearts", tiers: 1, sprinkles: true },
+  look: { color: "berry", pattern: "hearts", mode: "soft", size: 1, hang: "flags" }, cake: { flavour: "strawberry", icing: "cream", topping: "berries", tiers: 1, sprinkles: true },
   me: { ...newChar({ extras: ["hat"] }), ...newPet(), pet2: newPet(), nick: "", facts: ["", "", ""], sign: false }, quiz: NO_QUIZ() });
 const emptyWish = o => ({ id: "", n: "", kind: "note", m: "", paper: "yellow", shape: "straight", tape: "stripe", stickers: [], h: 0, opened: false, pub: false, art: [], song: "", link: "", when: "", treat: "candle", capsule: false, award: "", mini: null, ...o });
 
@@ -34,7 +34,7 @@ function cleanWall(r) {
   const quiz = NO_QUIZ(); quiz.on = q.on === true; if (Array.isArray(q.qs)) quiz.qs = r.owner ? quiz.qs.map((z, i) => ({ q: str(q.qs[i]?.q, 80), a: [0, 1, 2].map(j => str(q.qs[i]?.a?.[j], 40)), r: num(q.qs[i]?.r, 0, 2, 0) })) : q.qs.slice(0, 3).map(z => ({ q: str(z?.q, 80), a: [0, 1, 2].map(j => str(z?.a?.[j], 40)) }));
   return { kind: r.kind, name: str(r.name, 30), date: r.date, age: r.age ? String(r.age) : "", showAge: x.showAge !== false, title: str(x.title, 60) || d.title, font: own(FONTS, x.font, "round"), theme: own(THEMES, x.theme, ""), mood: own(MOODS, x.mood, "sweet"), quiz,
     look: { color: own(COLORS, l.color, "") || hue(l.color, "berry"), pattern: own(PIC, l.pattern, "") || own(PLAIN, l.pattern, "hearts"), mode: l.mode === "bright" ? "bright" : "soft", size: num(l.size, 0, 2, 1), hang: ["lights", "none"].includes(l.hang) ? l.hang : own(PIC, l.hang, "flags") },
-    cake: { flavour: own(FLAVOURS, c.flavour, "vanilla"), icing: own(ICINGS, c.icing, "cream"), topping: own(TOPPINGS, c.topping, "none"), tiers: num(c.tiers, 1, 3, 1), sprinkles: c.sprinkles === true },
+    cake: { flavour: own(FLAVOURS, c.flavour, "vanilla"), icing: own(ICINGS, c.icing, "cream"), topping: own(TOPPINGS, c.topping, "cherries"), tiers: num(c.tiers, 1, 3, 1), sprinkles: c.sprinkles === true },
     me: { ...cleanChar(m), ...cleanPet(m), pet2: cleanPet(m.pet2 || {}), nick: str(m.nick, 24), facts: Array.from({ length: Math.min(MAXFACTS, Math.max(3, Array.isArray(m.facts) ? m.facts.length : 0)) }, (_, i) => str(m.facts?.[i], 40)), sign: m.sign === true } };
 }
 function cleanArt(a) {
@@ -113,7 +113,7 @@ function ask(title, text, label, act) { $("sureT").textContent = title; $("sureP
 function envEl(w, tag = "div") { const e = mk(tag, "", "env"); if (w.capsule && isDay()) { e.classList.add("lock"); e.dataset.when = niceDate(1); } e.style.setProperty("--p", PAPERS[w.paper][1] === "#ffffff" ? "#fdf3e4" : PAPERS[w.paper][1]); const i = mk("i"); i.innerHTML = svg(PIC.hearts[1]("#fff")); e.append(i, mk("span", `From ${w.n}`, "from")); if (w.mini) { e.classList.add("has"); e.append(miniEl(w)); } return e; }
 
 /* Drawing the page */
-function myCake() { const c = S.wall.cake, t = S.treats; return cakeSvg({ ...c, tiers: Math.max(c.tiers, t.length >= 10 ? 3 : t.length >= 5 ? 2 : 1) }, S.wall.age, S.wall.showAge, t); }
+function myCake() { const c = S.wall.cake, t = S.treats; return cakeSvg({ ...c, tiers: c.tiers + (t.length >= 10 ? 2 : t.length >= 5 ? 1 : 0) }, S.wall.age, S.wall.showAge, t); }
 const MOODS = {
   sweet: ["Sweet", "Leave a wish", "They'd love to hear from you", ["The first thing I noticed about you was…", "You make life better by…", "Thank you for the time you…"]],
   funny: ["Funny", "Roast them gently", "Be nice. Ish.", ["Nobody else would ever…", "I have photo evidence that you…", "This year, please stop…"]],
@@ -163,7 +163,7 @@ const goHome = () => { history.replaceState(null, "", HOME); S = { ...S, slug: "
 async function loadWall(slug = S.slug, quiet) {
   let r; try { r = await rpc("get_wall", { p_slug: slug }); } catch (e) { why(e); if (!quiet) dead("The wall didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); return false; }
   if (!r) { dead("This wall isn't here", "The link may be cut off, or the wall was deleted.", "Make a birthday wall", goHome); return false; }
-  const first = S.slug !== slug; if (first && !document.querySelector("meta[name=robots]")) { const m = mk("meta"); m.name = "robots"; m.content = "noindex"; document.head.append(m); } S = { slug: r.slug, wall: cleanWall(r), wishes: r.wishes.map(cleanWish), scores: r.scores, treats: r.treats.filter(t => own(TREATS, t, "")), total: r.total, open: r.open, later: r.capsulesOpen, owner: r.owner, claimed: r.claimed };
+  const first = S.slug !== slug; if (first && !document.querySelector("meta[name=robots]")) { const m = mk("meta"); m.name = "robots"; m.content = "noindex"; document.head.append(m); } S = { slug: r.slug, wall: cleanWall(r), wishes: r.wishes.map(cleanWish), scores: r.scores, treats: r.treats.map(t => own(TREATS, t, "cherries")), total: r.total, open: r.open, later: r.capsulesOpen, owner: r.owner, claimed: r.claimed };
   screen = r.owner ? "owner" : "friend"; document.title = `${S.wall.name}'s birthday wall`; if (first) go(screen); else change();
   if (r.owner && r.open && r.total && !read("seen-" + r.slug, false) && (r.kind === "self" || r.claimed)) { $("curT").textContent = `It's your day, ${nameOf()}!`; $("curtain").className = ""; if (!$("curtain").open) $("curtain").showModal(); }
   return true;
@@ -187,6 +187,7 @@ function steps() {
   const fixed = !!S.slug && S.total > 0; $("fDate").disabled = fixed; $("dateHint").textContent = fixed ? "The date is locked because wishes have arrived." : ""; [...$("kind").children].forEach(b => b.disabled = !!S.slug); $("fDate").min = iso(new Date()); { const m = new Date(); m.setFullYear(m.getFullYear() + 1); $("fDate").max = iso(m); }
   $("quizBox").hidden = !S.wall.quiz.on; $("quizHint").textContent = quizQs().length ? "" : "Friends see the quiz once one question has two answers filled in.";
   $("sealHint").textContent = self ? `Wishes stay sealed until ${niceDate()}. Not even you can peek.` : `You can check wishes early. On ${niceDate()} you send a secret link, and the wall becomes theirs.`;
+  { const t = S.wall.cake.tiers; $("tierHint").textContent = `At 5 wishes your cake grows to ${t + 1} layers, and at 10 wishes to ${t + 2}. Every friend also adds a treat.`; }
   document.querySelectorAll("[data-tab]").forEach(e => e.hidden = e.dataset.tab !== tab); { const k = pet().pet; $("petBox").hidden = k === "none"; $("coatBox").hidden = k === "fish"; $("finBox").hidden = k !== "fish"; $("markBox").hidden = !["cat", "dog"].includes(k); $("earBox").hidden = k !== "dog"; }
 }
 $("next").onclick = async () => {
@@ -230,7 +231,9 @@ const patBtns = group("pats", [...named(PIC), ...named(PLAIN)], () => W().look.p
 let lastSw = ""; const swatches = () => { const k = W().look.color + W().look.mode; if (k !== lastSw) { lastSw = k; patBtns.forEach(([b, v]) => tile(b.firstChild, { ...W().look, pattern: v })); } };
 group("modes", [["soft", "Soft, one colour"], ["bright", "Colourful"]], () => W().look.mode, tweak(v => W().look.mode = v)); group("sizes", [[0, "Small"], [1, "Medium"], [2, "Large"]], () => W().look.size, tweak(v => W().look.size = v));
 group("hang", [["flags", "Flags"], ["hearts", "Hearts"], ["stars", "Stars"], ["balloons", "Balloons"], ["maple", "Leaves"], ["lights", "Lights"], ["none", "Nothing"]], () => W().look.hang, tweak(v => W().look.hang = v));
-group("flavour", named(FLAVOURS), () => W().cake.flavour, v => W().cake.flavour = v); group("icing", named(ICINGS), () => W().cake.icing, v => W().cake.icing = v); group("topping", named(TOPPINGS), () => W().cake.topping, v => W().cake.topping = v); group("tiers", [[1, "One"], [2, "Two"], [3, "Three"]], () => W().cake.tiers, v => W().cake.tiers = v);
+const dotted = o => (b, v, l) => { const i = mk("i", "", "dot"); i.style.background = o[v][1]; b.append(i, l); };
+group("flavour", named(FLAVOURS), () => W().cake.flavour, v => W().cake.flavour = v, dotted(FLAVOURS)); group("icing", named(ICINGS), () => W().cake.icing, v => W().cake.icing = v, dotted(ICINGS));
+group("topping", named(TOPPINGS), () => W().cake.topping, v => W().cake.topping = v, (b, v, l) => { if (v !== "none") { const i = mk("i", "", "pic"); i.innerHTML = svg(TOPPINGS[v][1](16, 28), "2 0 28 32"); b.append(i); } b.append(l); }); group("tiers", [[1, "One"], [2, "Two"], [3, "Three"]], () => W().cake.tiers, v => W().cake.tiers = v, null, () => { change(); showEdited(); });
 const DYES = [["#ffc933", "Yellow"], ["#ff9a3d", "Orange"], ["#e2405c", "Red"], ["#8f2438", "Burgundy"], ["#ff8fb0", "Pink"], ["#d94fa0", "Magenta"], ["#a26be0", "Purple"], ["#c9b5ee", "Lavender"], ["#2f7fd0", "Blue"], ["#9ed0f2", "Sky blue"], ["#27406f", "Navy"], ["#239a94", "Teal"], ["#4a9e5c", "Green"], ["#a9c69a", "Sage"], ["#a8794f", "Tan"], ["#f3e6d0", "Cream"], ["#ffffff", "White"], ["#3a3a52", "Charcoal"]];
 /* One set of character controls, used for the birthday person and for each friend's mini */
 function characterEditor(box, who, after) {
@@ -374,7 +377,7 @@ async function poster(cv, { top, big, text = "" }) {
   await Promise.all([document.fonts.load(face), document.fonts.load(body), document.fonts.load("800 50px Grandstander")]).catch(() => {});
   await backdrop(g, p, X, Y); g.textAlign = "center";
   const [bl, bs] = wrapText(g, big, big.length < 5 ? 300 : 150, face, 780), [tl, ts] = text ? wrapText(g, text, 54, body, 760) : [[], 0], bh = 230 + bl.length * bs * 1.15 + tl.length * ts * 1.35;
-  const c = myCake(), k = 2.1, all = bh + 60 + c.h * k, y0 = Math.max(170, (Y - 90 - all) / 2 + 60);
+  const c = myCake(), k = Math.min(2.1, (Y - 400 - bh) / c.h), all = bh + 60 + c.h * k, y0 = Math.max(170, (Y - 90 - all) / 2 + 60);
   g.save(); g.translate(X / 2, y0 + bh / 2); g.rotate(-.02); g.shadowColor = "#3a223355"; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = "#fff"; g.fillRect(-460, -bh / 2, 920, bh); g.shadowColor = "transparent";
   g.fillStyle = INK; const [hl, hs] = wrapText(g, top, 54, body, 780); hl.slice(0, 1).forEach(l => g.fillText(l, 0, -bh / 2 + 60 + hs * .8));
   g.fillStyle = p[2]; g.font = face.replace("100px", bs + "px"); bl.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 130 + bs * (.85 + i * 1.15)));
