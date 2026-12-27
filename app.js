@@ -311,7 +311,7 @@ group("titles", TITLES.map(t => [t, t.replace(", {name}", "").replace("{name}", 
 const NOBODY = newChar(), myMini = () => cleanMini(read("wall-mini", null)); // a friend's last mini is remembered on their device
 let D, pen = 0, tool = "pen", ideaN = 0; const blank = () => emptyWish({ paper: any(["yellow", "mint", "rose", "sky", "lilac"]), treat: any(Object.keys(TREATS)), mini: myMini() }); D = blank();
 const draft = () => {
-  $("wishHint").textContent = D.capsule ? `Locked until ${niceDate(1)}. Nobody can read it before then.` : isDay() ? `${nameOf()} can open it right away, and chooses whether it goes on the wall.` : S.wall.kind === "self" ? `Sealed until ${niceDate()}. After that, ${nameOf()} chooses whether it goes on the wall.` : `The friend running this surprise can read your wish early. ${nameOf()} sees it on ${niceDate()}.`;
+  $("wishHint").textContent = isDay() ? `${nameOf()} can open it right away, and chooses whether it goes on the wall.` : S.wall.kind === "self" ? `Sealed until ${niceDate()}. After that, ${nameOf()} chooses whether it goes on the wall.` : `The friend running this surprise can read your wish early. ${nameOf()} sees it on ${niceDate()}.`;
   syncs.forEach(f => f()); $("wDraw").hidden = D.kind !== "doodle"; $("wSongBox").hidden = D.kind !== "song"; $("wWhenBox").hidden = D.kind !== "memory";
   $("wMsgL").textContent = { note: "Your wish", doodle: "Add a caption (optional)", song: "Why this song? (optional)", memory: "What happened?", coupon: "What's it good for?" }[D.kind];
   $("miniAdd").hidden = !!D.mini; $("miniBox").hidden = !D.mini; $("miniPic").innerHTML = D.mini ? personSvg(D.mini, palette(S.wall.look)[2], "Your mini character") : "";
@@ -325,7 +325,6 @@ group("wTreat", named(TREATS), () => D.treat, v => D.treat = v, (b, v) => b.inne
 characterEditor("miniEdit", () => D.mini ?? NOBODY, draft, "miniSkin");
 $("miniAdd").onclick = () => { D.mini = shuffle(newChar()); // the skin picker sits right beside it, so nobody is handed a random skin tone
   draft(); $("miniMix").focus(); }; $("miniMix").onclick = () => { shuffle(D.mini); draft(); }; $("miniOff").onclick = () => { D.mini = null; draft(); $("miniAdd").focus(); };
-$("wCap").onchange = () => { D.capsule = $("wCap").checked; draft(); };
 $("wDrop").onclick = () => { D.art.push({ c: pen, k: tool === "pen" ? any(Object.keys(STAMPS)) : tool, x: 80 + Math.floor(Math.random() * 480), y: 80 + Math.floor(Math.random() * 280), r: 60 }); draft(); };
 group("wPens", PENS.map((c, i) => [i, `Pen colour ${i + 1}`]), () => pen, v => pen = v, swatch(v => PENS[v]), draft); group("wTools", [["pen", "Pen"], ...Object.keys(STAMPS).map(k => [k, k[0].toUpperCase() + k.slice(1)])], () => tool, v => tool = v, null, draft);
 for (const [id, k] of [["wMsg", "m"], ["wName", "n"], ["wSong", "song"], ["wLink", "link"], ["wWhen", "when"]]) $(id).oninput = () => { D[k] = $(id).value; draft(); };
@@ -343,11 +342,11 @@ $("wishForm").onsubmit = async e => {
   if (JSON.stringify(D.art).length > 55000) return bad("This doodle is too detailed to send. Undo a few strokes.");
   const go1 = $("wishForm").querySelector(".end .btn"), token = D.token ??= crypto.randomUUID(), sealed = go1.textContent; go1.disabled = true; go1.textContent = "Sending…"; $("wErr").textContent = ""; busy++; // the same token on a retry, so one wish can't be posted twice
   try {
-    const { n, kind, m, paper, shape, tape, stickers, art, song, link, when, treat, capsule, mini } = D;
-    const id = await rpc("post_wish", { p_slug: S.slug, p: { n, kind, m, paper, shape, tape, stickers, art: kind === "doodle" ? art : [], song: kind === "song" ? song : "", link: kind === "song" ? link : "", when: kind === "memory" ? when : "", treat, capsule, mini }, p_token: token });
+    const { n, kind, m, paper, shape, tape, stickers, art, song, link, when, treat, mini } = D;
+    const id = await rpc("post_wish", { p_slug: S.slug, p: { n, kind, m, paper, shape, tape, stickers, art: kind === "doodle" ? art : [], song: kind === "song" ? song : "", link: kind === "song" ? link : "", when: kind === "memory" ? when : "", treat, mini }, p_token: token });
     if (mini) save("wall-mini", mini); else forget("wall-mini");
-    tokens[id] = token; save("wall-tokens", tokens); $("sentEnv").replaceChildren(envEl({ ...D, capsule: false })); D = blank(); D.n = n; ["wMsg", "wSong", "wLink", "wWhen"].forEach(i => $(i).value = ""); $("ideaText").textContent = ""; $("wCap").checked = false; $("wish").close();
-    if (!await loadWall(S.slug, true)) S.total++; $("sentP").textContent = capsule ? `Your time capsule opens on ${niceDate(1)}. Your treat is already on the cake.` : `${nameOf()} ${isDay() ? "can open it now" : `will open it on ${niceDate()}`}. That's ${S.total} ${S.total === 1 ? "wish" : "wishes"} so far. Who else should be on this wall?`; $("sent").showModal(); confetti(); buzz([20, 60, 40]);
+    tokens[id] = token; save("wall-tokens", tokens); $("sentEnv").replaceChildren(envEl(D)); D = blank(); D.n = n; ["wMsg", "wSong", "wLink", "wWhen"].forEach(i => $(i).value = ""); $("ideaText").textContent = ""; $("wish").close();
+    if (!await loadWall(S.slug, true)) S.total++; $("sentP").textContent = `${nameOf()} ${isDay() ? "can open it now" : `will open it on ${niceDate()}`}. That's ${S.total} ${S.total === 1 ? "wish" : "wishes"} so far. Who else should be on this wall?`; $("sent").showModal(); confetti(); buzz([20, 60, 40]);
   } catch (x) { const t = why(x); bad(t); if (!$("wish").open) toast(t); } finally { busy--; go1.disabled = false; go1.textContent = sealed; }
 };
 $("invite").onclick = () => { $("sent").close(); openShare(); }; $("mine").onclick = () => { $("sent").close(); goHome(); };

@@ -5,7 +5,7 @@ Make a birthday wall, send one link, and let friends fill it with notes, doodles
 - Friends need no account
 - Walls for yourself, or a surprise for a friend with a secret handover link
 - Design your own wall, cake, character and pets; friends can add a mini character too
-- Optional quiz, time capsules, awards, recap and thank-you cards
+- Optional quiz, awards, recap and thank-you cards
 
 ## How it works
 
