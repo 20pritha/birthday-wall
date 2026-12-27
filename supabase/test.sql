@@ -18,12 +18,14 @@ set local role authenticated; select set_config('request.jwt.claims', '{"sub":"0
 insert into v select 'self', public.create_wall(pg_temp.k('p')::jsonb);
 insert into v select 'sur', public.create_wall(pg_temp.k('p')::jsonb || '{"kind":"surprise"}');
 set local role anon; select set_config('request.jwt.claims', '{}', true);
-insert into v select 'w1', public.post_wish(pg_temp.k('self'), '{"kind":"note","n":"Ann","m":"SECRET","paper":"mint","treat":"donuts","shape":"torn","tape":"dots"}', '00000000-0000-4000-8000-0000000000f1');
+insert into v select 'w1', public.post_wish(pg_temp.k('self'), '{"kind":"note","n":"Ann","m":"SECRET","paper":"mint","treat":"donuts","shape":"torn","tape":"dots","mini":{"hair":"wavy"}}', '00000000-0000-4000-8000-0000000000f1');
 insert into v select 'w2', public.post_wish(pg_temp.k('sur'), '{"kind":"note","n":"Bob","m":"SECRET","paper":"mint","treat":"donuts"}', '00000000-0000-4000-8000-0000000000f2');
 insert into v select 'w3', public.post_wish(pg_temp.k('sur'), '{"kind":"note","n":"Cat","m":"CAPSULE","capsule":true}', '00000000-0000-4000-8000-0000000000f3');
 insert into r (what, ok) select 'friend sees envelope, not words', public.get_wall(pg_temp.k('self'))::text not like '%SECRET%' and public.get_wall(pg_temp.k('self'))->'wishes'->0->>'n' = 'Ann';
 insert into r (what, ok) select 'friend never gets quiz answers', public.get_wall(pg_temp.k('self'))->'quiz' = '{"on":true,"qs":[{"q":"Food?","a":["x","y",""]}]}'::jsonb;
 insert into r (what, ok) select 'quiz scores on the server', public.play_quiz(pg_temp.k('self'), 'Ann', gen_random_uuid(), array[1])->>'score' = '1';
+insert into r (what, ok) select 'mini character shows on a sealed wish', public.get_wall(pg_temp.k('self'))->'wishes'->0->'mini' = '{"hair":"wavy"}'::jsonb;
+insert into r (what, ok) select 'oversized mini refused', pg_temp.fails(format('select public.post_wish(%L, jsonb_build_object(''kind'', ''note'', ''n'', ''A'', ''m'', ''x'', ''mini'', jsonb_build_object(''hair'', repeat(''x'', 800))), gen_random_uuid())', pg_temp.k('self')));
 insert into r (what, ok) select 'empty wish refused', pg_temp.fails(format('select public.post_wish(%L, ''{"kind":"note","n":"A","m":" "}'', gen_random_uuid())', pg_temp.k('self')));
 insert into r (what, ok) select 'unsafe link refused', pg_temp.fails(format('select public.post_wish(%L, ''{"kind":"note","n":"A","m":"x","link":"javascript:1"}'', gen_random_uuid())', pg_temp.k('self')));
 insert into r (what, ok) select 'stranger cannot delete a wish', pg_temp.fails(format('select public.delete_wish(%L, gen_random_uuid())', pg_temp.k('w1')));

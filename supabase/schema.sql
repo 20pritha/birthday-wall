@@ -137,7 +137,7 @@ begin
     'wishes', (select coalesce(jsonb_agg(case when s.full_view then
         s.body || jsonb_build_object('id', s.id, 'n', s.name, 'm', s.message, 'paper', s.paper, 'capsule', s.capsule, 'opened', s.opened, 'pub', s.pub, 'award', s.award,
           'h', (select count(*) from public.hearts h where h.wish_id = s.id))
-        else jsonb_build_object('id', s.id, 'n', s.name, 'paper', s.paper, 'capsule', s.capsule, 'sealed', true) end order by s.created_at desc), '[]'::jsonb)
+        else jsonb_build_object('id', s.id, 'n', s.name, 'paper', s.paper, 'capsule', s.capsule, 'sealed', true, 'mini', s.body->'mini') end order by s.created_at desc), '[]'::jsonb)
       from (select x.*, private.readable(w, x.capsule) and (v_owner or (v_open and x.pub)) as full_view from public.wishes x where x.wall_id = w.id) s
       -- Friends see envelopes until the day. After it, private wishes simply don't appear.
       where s.full_view or not v_open or not private.readable(w, s.capsule)));
@@ -191,12 +191,13 @@ begin
   if v_kind is null or v_kind not in ('note', 'doodle', 'song', 'memory', 'coupon') then raise exception 'bad_wish'; end if;
   if char_length(coalesce(p->>'song', '')) > 80 or char_length(coalesce(p->>'when', '')) > 40 or char_length(coalesce(p->>'link', '')) > 500
     or (coalesce(p->>'link', '') <> '' and p->>'link' !~ '^https://') then raise exception 'bad_wish'; end if;
+  if p->'mini' <> 'null'::jsonb and (jsonb_typeof(p->'mini') <> 'object' or octet_length((p->'mini')::text) > 700) then raise exception 'bad_wish'; end if;
   if btrim(coalesce(p->>'m', '')) = '' and not (v_kind = 'doodle' and jsonb_typeof(p->'art') = 'array' and p->'art' <> '[]'::jsonb)
     and not (v_kind = 'song' and btrim(coalesce(p->>'song', '')) <> '') then raise exception 'empty_wish'; end if;
   insert into public.wishes (wall_id, token_hash, name, message, body, treat, paper, capsule)
   values (w.id, private.hash(p_token::text), btrim(p->>'n'), btrim(coalesce(p->>'m', '')),
     jsonb_build_object('kind', v_kind, 'shape', left(p->>'shape', 20), 'tape', left(p->>'tape', 20), 'stickers', coalesce(p->'stickers', '[]'::jsonb),
-      'song', coalesce(p->>'song', ''), 'link', coalesce(p->>'link', ''), 'when', coalesce(p->>'when', ''), 'art', case when v_kind = 'doodle' then coalesce(p->'art', '[]'::jsonb) else '[]'::jsonb end),
+      'song', coalesce(p->>'song', ''), 'link', coalesce(p->>'link', ''), 'when', coalesce(p->>'when', ''), 'art', case when v_kind = 'doodle' then coalesce(p->'art', '[]'::jsonb) else '[]'::jsonb end, 'mini', p->'mini'),
     coalesce(p->>'treat', 'candle'), coalesce(p->>'paper', 'yellow'), coalesce((p->>'capsule')::boolean, false))
   returning id into v_id;
   return v_id;
