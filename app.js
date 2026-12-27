@@ -3,14 +3,14 @@ const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const isDay = () => S.open, locked = w => !!w.sealed;
 const any = l => l[Math.floor(Math.random() * l.length)], svg = (body, box = "0 0 100 100") => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
 const PAPERS = { yellow: ["Yellow", "#ffe27d"], lined: ["Lined", "#ffffff"], graph: ["Graph", "#ffffff"], mint: ["Mint", "#c4ead2"], rose: ["Rose", "#ffd0da"], sky: ["Sky", "#cbe6f7"], lilac: ["Lilac", "#e2d6f7"], kraft: ["Kraft", "#d9b182"] };
-const FONTS = { round: ["Bouncy", "Grandstander", 800], script: ["Script", "Pacifico", 400], retro: ["Retro", "Shrikhand", 400], chunky: ["Chunky", "Chango", 400], pixel: ["Pixel", "Pixelify Sans", 600], hand: ["Handwritten", "Reenie Beanie", 400] };
+const FONTS = { round: ["Bouncy", "Grandstander", 800], script: ["Script", "Pacifico", 400], retro: ["Retro", "Shrikhand", 400], chunky: ["Chunky", "Chango", 400], pixel: ["Pixel", "Pixelify Sans", 600], hand: ["Handwritten", "Reenie Beanie", 400], bubble: ["Bubble", "Bagel Fat One", 400], marker: ["Marker", "Permanent Marker", 400], brush: ["Brush", "Kaushan Script", 400], comic: ["Comic book", "Bangers", 400], elegant: ["Elegant", "DM Serif Display", 400], type: ["Typewriter", "Special Elite", 400], western: ["Western", "Rye", 400], groovy: ["Groovy", "Chicle", 400] };
 const THEMES = {
   berry: ["Berry Hearts", ["berry", "hearts", "soft", 1, "flags"], ["strawberry", "cream", "berries"], "round"], teddy: ["Teddy Picnic", ["butter", "teddies", "bright", 1, "flags"], ["vanilla", "pink", "berries"], "round"],
   night: ["Starry Night", ["night", "stars", "bright", 0, "lights"], ["blueberry", "cream", "blueberries"], "script"], maple: ["Autumn Maple", ["kraft", "maple", "bright", 1, "maple"], ["chocolate", "butter", "cherries"], "retro"],
   bloom: ["Garden Party", ["garden", "flowers", "bright", 1, "lights"], ["matcha", "cream", "flowers"], "script"], sky: ["Balloon Sky", ["sky", "balloons", "bright", 2, "balloons"], ["vanilla", "blue", "raspberries"], "chunky"],
   retro: ["Retro Diner", ["cherry", "stripes", "soft", 1, "stars"], ["velvet", "cream", "cherries"], "retro"], snow: ["Snowy Woods", ["mint", "trees", "soft", 1, "lights"], ["chocolate", "mint", "berries"], "hand"], bunny: ["Bunny Hop", ["lilac", "bunnies", "soft", 1, "hearts"], ["strawberry", "pink", "flowers"], "round"]
 };
-const TITLES = ["Happy birthday, {name}!", "It's {name} Day", "¡Feliz cumpleaños, {name}!", "Joyeux anniversaire, {name} !", "जन्मदिन मुबारक, {name}!", "Selamat ulang tahun, {name}!", "Feliz aniversário, {name}!"];
+const TITLES = ["Happy birthday, {name}!", "It's {name} Day", "¡Feliz cumpleaños, {name}!", "जन्मदिन मुबारक, {name}!", "Cake o'clock, {name}!", "Level up, {name}!", "Hip hip hooray, {name}!", "Make a wish, {name}!", "The {name} Show", "Party like it's {name} Day", "{name}, one lap wiser", "Main character: {name}"];
 const KINDS = { note: "Note", doodle: "Doodle", song: "Song", memory: "Memory", coupon: "Coupon" };
 const IDEAS = { note: ["The first thing I noticed about you was…", "This year, I dare you to…", "You make life better by…", "Nobody else would ever…"], doodle: ["Draw us as animals", "Draw their dream cake", "Draw their portrait in ten seconds"], song: ["This song is so you because…", "Every time this plays I think of…"], memory: ["Remember when we got completely lost and…", "I still laugh about the time…", "The day I knew we'd be friends…"], coupon: ["Good for one dinner on me", "Good for one airport pickup, no complaints", "Good for one rant, any length"] };
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -120,7 +120,7 @@ const MOODS = {
   party: ["Party", "Join the party", "The louder the better", ["This year, I dare you to…", "Our next night out will be…", "Your theme song is…"]],
   calm: ["Calm", "Leave a few kind words", "No rush. Say what you mean.", ["Something I admire in you is…", "I hope this year brings you…", "I feel at home with you when…"]]
 };
-const moodHint = { sweet: "Warm wording and gentle prompts.", funny: "Cheeky wording and teasing prompts.", party: "Dares for prompts and twice the confetti.", calm: "Straight cards, still candles and no confetti." };
+const moodHint = { sweet: "Warm and gentle. Good for anyone.", funny: "Friends are nudged to tease you, kindly.", party: "Dares, high energy and double confetti.", calm: "Quiet words, neat cards, no confetti or movement." };
 let cheering = false, cheerTimer; // everyone on the wall celebrates when the candles go out
 function cheer(on) { clearTimeout(cheerTimer); cheering = on; document.body.classList.toggle("cheer", on); skin(); if (on) cheerTimer = setTimeout(() => cheer(false), 3000); }
 function skin() {
@@ -130,9 +130,9 @@ function skin() {
   $("flags").innerHTML = garland(L.hang, p); $("flags").style.height = L.hang === "none" ? "30px" : "";
   const f = FONTS[S.wall.font]; $("title").style.setProperty("--tf", `"${f[1]}",sans-serif`); $("title").style.setProperty("--tw", f[2]); $("title").textContent = titleText();
   const c = myCake(); $("cakeArt").innerHTML = svg(c.body, c.box);
-  const m = S.wall.me, pets = [m, m.pet2].filter(p => p.pet !== "none").length; $("person").innerHTML = personSvg(cheering ? { ...m, face: "laugh" } : m, p[2]); $("person").className = ["", "pet", "pets"][pets]; document.body.classList.toggle("calm", S.wall.mood === "calm"); $("moodHint").textContent = moodHint[S.wall.mood]; $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
+  const m = S.wall.me; let wideHero; $("person").innerHTML = personSvg(cheering ? { ...m, face: "laugh" } : m, p[2]); { const wide = $("person").firstChild.viewBox.baseVal.width; $("person").style.setProperty("--w", wide); wideHero = wide > 215; } document.body.classList.toggle("calm", S.wall.mood === "calm"); $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
   const petNames = [m, m.pet2].filter(p => p.pet !== "none").map(p => p.petName.trim()).filter(Boolean);
-  $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts.map(f => f.trim()), petNames.length && `${petNames.join(" and ")}${petNames.at(-1).endsWith("s") ? "'" : "'s"} human`, m.sign && starSign()].filter(Boolean).map(t => mk("span", t))); $("facts").parentElement.classList.toggle("many", $("facts").children.length > 4 || pets > 1);
+  $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts.map(f => f.trim()), petNames.length && `${petNames.join(" and ")}${petNames.at(-1).endsWith("s") ? "'" : "'s"} human`, m.sign && starSign()].filter(Boolean).map(t => mk("span", t))); $("facts").parentElement.classList.toggle("many", $("facts").children.length > 4 || wideHero);
 }
 function wallView() {
   if (screen === "start") { $("dock").replaceChildren(); return; }
@@ -259,8 +259,8 @@ let petSlot = 0; const pet = () => petSlot ? W().me.pet2 : W().me;
 group("petSlot", [[0, "First pet"], [1, "Second pet"]], () => petSlot, v => petSlot = v); group("pet", named(PETS), () => pet().pet, v => pet().pet = v);
 group("coat", named(COATS), () => pet().coat, v => pet().coat = v, swatch(v => COATS[v][1])); group("marks", named(MARKS), () => pet().marks, v => pet().marks = v); group("ears", [["floppy", "Floppy"], ["pointy", "Pointy"]], () => pet().ears, v => pet().ears = v); group("fin", named(FINS), () => pet().fin, v => pet().fin = v, swatch(v => FINS[v][1]));
 group("collar", [["none", "None"], ["#e2405c", "Red"], ["#2f7fd0", "Blue"], ["#4a9e5c", "Green"], ["#a26be0", "Purple"], ["#ffc933", "Yellow"]], () => pet().collar, v => pet().collar = v);
-group("mood", named(MOODS), () => W().mood, v => W().mood = v);
-group("titles", TITLES.map(t => [t, t.replace(/,? ?\{name\} ?!?/, m => m.includes("!") ? "!" : "").replace("It's Day", "It's … Day")]), () => W().title, v => W().title = v); group("fonts", named(FONTS), () => W().font, v => W().font = v, (b, v, l) => { b.textContent = l; b.style.fontFamily = `"${FONTS[v][1]}"`; b.style.fontWeight = FONTS[v][2]; });
+group("mood", named(MOODS), () => W().mood, v => W().mood = v, (b, v, l) => b.append(mk("b", l), mk("span", moodHint[v]), mk("span", `Button friends tap: “${MOODS[v][1]}”`, "eg"), mk("span", `Idea they get: “${MOODS[v][3][0]}”`, "eg")));
+group("titles", TITLES.map(t => [t, t.replace(", {name}", "").replace("{name}", "…")]), () => W().title, v => W().title = v); group("fonts", named(FONTS), () => W().font, v => W().font = v, (b, v, l) => { b.textContent = l; b.style.fontFamily = `"${FONTS[v][1]}"`; b.style.fontWeight = FONTS[v][2]; });
 
 /* Leaving a wish */
 const NOBODY = newChar(), myMini = () => cleanMini(read("wall-mini", null)); // a friend's last mini is remembered on their device

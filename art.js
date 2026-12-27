@@ -195,51 +195,85 @@ function petSvg(p) {
   return s;
 }
 
-// What the character holds, with the hand that holds it
-function heldSvg(k, sk, accent) {
-  const hand = (x, y) => circ(x, y, 7.5, mix(sk, "#6b2a1a", .3)) + circ(x, y, 6.3, sk), at = (x, y, z, g) => `<g transform="translate(${x} ${y}) scale(${z})">${g}</g>`;
-  if (k === "balloon") return line("M118 166Q130 110 140 40", "#ffffff", 2) + at(119, 6, .42, path("M50 4C88 4 86 54 50 74C14 54 12 4 50 4ZM42 82L50 70L58 82Z", accent) + line("M32 38q0-16 13-21", "#ffffff", 6)) + hand(118, 166);
-  if (k === "flowers") return line("M112 166L104 138M112 166L116 132M112 166L128 140", "#4a9e5c", 3) + at(92, 122, .24, PIC.flowers[1]("#ff8fb0", "#ffd35c")) + at(105, 112, .24, PIC.flowers[1]("#ffffff", "#ffc933")) + at(117, 124, .24, PIC.flowers[1]("#b48cf0", "#ffd35c")) + path("M100 148L112 172L126 148Q113 156 100 148Z", "#fff3e0") + hand(112, 166);
-  if (k === "cupcake") return path("M100 150H126L122 170H104Z", "#a86f45") + line("M107 152L109 168M113 152V168M119 152L117 168", "#ffe9c7", 1.8) + path("M97 151Q95 141 103 140Q104 131 113 130Q122 131 123 140Q131 141 129 151Q113 157 97 151Z", "#ff9dbb") + circ(113, 129, 4, "#e2405c") + hand(124, 168);
-  if (k === "coffee") return line("M106 134q-4-5 0-9M114 134q-4-5 0-9", "#ffffff", 2.5) + path("M98 142H122L119 172H101Z", "#fff8ef", 'stroke="#c9b6a4" stroke-width="1.5"') + path("M99 150H121L119.5 163H100.5Z", accent) + `<rect x="96" y="138" width="28" height="6" rx="3" fill="#6b4a3a"/>` + hand(122, 160);
-  if (k === "book") return path("M50 146Q66 140 80 148Q94 140 110 146V178Q94 172 80 180Q66 172 50 178Z", accent, `stroke="${mix(accent, "#2a1626", .35)}" stroke-width="2" stroke-linejoin="round"`) + line("M80 149V179", mix(accent, "#2a1626", .35), 2) + at(89, 153, .13, PIC.hearts[1]("#ffffff")) + line("M58 155L72 154M58 162L72 161", "#ffffff", 2.2) + hand(49, 166) + hand(111, 166);
-  if (k === "controller") return path("M56 152Q80 145 104 152Q115 156 114 173Q110 182 101 173L96 168H64L59 173Q50 182 46 173Q45 156 56 152Z", "#f4f1fa", 'stroke="#8d8796" stroke-width="2"') + line("M62 156V164M58 160H66", INK, 3) + circ(94, 160, 2.6, "#4a9e5c") + circ(100, 156, 2.6, "#e2405c") + circ(100, 164, 2.6, "#2f7fd0") + circ(76, 161, 2, "#8d8796") + circ(84, 161, 2, "#8d8796") + hand(47, 170) + hand(113, 170);
-  if (k === "guitar") return `<g transform="rotate(-28 80 158)">` + `<rect x="92" y="154" width="56" height="7" rx="2" fill="#6b4a3a"/><rect x="146" y="151" width="13" height="13" rx="3" fill="#3a2a26"/>` + circ(58, 158, 19, "#c4813f") + circ(82, 158, 15, "#c4813f") + circ(70, 158, 7, "#3a2a26") + `<rect x="47" y="151" width="4" height="14" rx="1.5" fill="#3a2a26"/>` + line("M50 156H148M50 159H148", "#fff3e0", 1) + "</g>" + hand(64, 172) + hand(122, 136);
+/* Clothes */
+const BODY = "M20 200C20 160 30 138 56 129Q68 124 80 124Q92 124 104 129C130 138 140 160 140 200Z", ARM = "M20 200C20 160 30 138 52 130Q41 152 43 200Z", both = g => g + `<g transform="translate(160 0) scale(-1 1)">${g}</g>`;
+const EDGE = [[129, 56], [135, 44], [143, 34], [153, 28.3], [164, 24.5], [173, 22], [186, 20.6], [200, 20]];
+const edgeAt = y => { const i = Math.max(1, EDGE.findIndex(e => e[0] >= y)), [a, b] = EDGE[i - 1], [c, d] = EDGE[i]; return b + (d - b) * (y - a) / (c - a); };
+const band = (y, c, w, extra = "") => { const x = edgeAt(y) + .6; return path(`M${x} ${y}Q80 ${y + 6} ${160 - x} ${y}`, "none", `stroke="${c}" stroke-width="${w}" ${extra}`); };
+const pic = (k, x, y, z, ...c) => `<g transform="translate(${x - 50 * z} ${y - 50 * z}) scale(${z})">${PIC[k][1](...c)}</g>`;
+const BARE = ["tee", "polo", "floral", "dress", "sari"]; // these leave the forearms bare
+const JACKET = { denim: "#5f88bd", leather: "#3b3542" };
+const sleeveOf = p => JACKET[p.clothes] || (p.clothes === "dungarees" ? "#fff6ea" : p.outfit);
+function clothesSvg(p, sk, accent) {
+  const o = p.outfit, k = p.clothes, pale = lum(o) > .7, soft = pale ? mix(o, accent, .32) : mix(o, "#ffffff", .5), deep = mix(o, "#2a1626", .35), print = pale ? accent : "#ffffff", main = sleeveOf(p), dark = mix(main, "#2a1626", .4);
+  const neck = path("M65 122Q80 143 95 122Z", sk), shade = both(path(ARM, dark, 'opacity=".16"') + line("M43 162Q41 182 43 200", dark, 2, 'opacity=".55"')) + line("M52 190Q58 184 62 176M108 190Q102 184 98 176", dark, 1.8, 'opacity=".25"');
+  const bare = hem => both(path("M21.5 172Q32 178 43 173.5L43 200H20Z", sk) + path("M21.7 173Q32 179 42.5 174", "none", `stroke="${hem}" stroke-width="5"`)), seam = `stroke="${deep}" stroke-width="1.5" stroke-linejoin="round"`;
+  let s = path(BODY, main);
+  if (k === "tee") s += shade + pic("hearts", 80, 169, .4, print) + both(circ(73, 166, 2.2, pale ? "#fff" : deep)) + line("M75 172Q80 177 85 172", pale ? "#fff" : deep, 2) + both(line("M58 157L55 153M52 165L47 164", print, 2.2)) + bare(soft) + neck + line("M64 123.5Q80 146 96 123.5", soft, 5) + line("M61 126Q80 151 99 126", deep, 1.2, 'opacity=".5"');
+  if (k === "striped") s += [147, 158, 169, 180, 191].map(y => band(y, print, 5)).join("") + shade + neck + line("M64 123.5Q80 146 96 123.5", soft, 5) + pic("hearts", 98, 152, .11, accent === o ? "#ffd35c" : accent);
+  if (k === "polo") s += path("M43.5 160Q80 167 116.5 160V178Q80 185 43.5 178Z", soft) + line("M44 160Q80 167 116 160M44 178Q80 185 116 178", "#ffffff", 2.5) + shade + bare(soft) + neck + path("M74 138H86V163Q80 165 74 163Z", mix(o, "#ffffff", .16), seam) + [146, 155].map(y => circ(80, y, 1.9, "#ffffff")).join("") + both(path("M63 121L80 142L68 151L52 129Q57 124 63 121Z", soft, seam)) + pic("stars", 100, 152, .1, "#ffd35c");
+  if (k === "shirt") s += [148, 166, 184].map(y => band(y, soft, 8, 'opacity=".75"') + band(y + 7, deep, 1.5, 'opacity=".6"')).join("") + [52, 66, 94, 108].map(x => line(`M${x} ${x === 52 || x === 108 ? 134 : 146}V200`, x % 4 ? "#ffffff" : deep, 5, 'opacity=".3"')).join("") + shade + path("M75.5 140H84.5V200H75.5Z", mix(o, "#ffffff", .2), seam) + [152, 167, 182, 195].map(y => circ(80, y, 2, "#ffffff") + circ(80, y, .8, deep)).join("") + path("M92 157H109V172L100.5 176L92 172Z", mix(o, "#ffffff", .2), seam) + line("M92 161H109", deep, 1.2) + neck + both(path("M63 120L80 141L66 152L51 129Q57 123 63 120Z", mix(o, "#ffffff", .28), seam));
+  if (k === "hoodie") s += shade + both(line("M27 162Q35 166 41 165", soft, 5) + line("M24 171Q33 175 42 174", soft, 5)) + path("M56 200L62 177Q80 181 98 177L104 200Z", mix(o, "#2a1626", .12), seam) + line("M62 178Q59 189 53 194M98 178Q101 189 107 194", deep, 1.8) + path("M47 133Q48 113 62 113Q80 134 98 113Q112 113 113 133Q100 157 80 157Q60 157 47 133Z", mix(o, "#ffffff", .14), seam) + path("M57 122Q80 154 103 122Q97 143 80 145Q63 143 57 122Z", deep) + path("M66 121Q80 139 94 121Z", sk) + both(line("M70 150Q68 160 70 170", "#ffffff", 3) + line("M70 170V174", "#ffd35c", 3.5)) + pic("stars", 98, 163, .13, "#ffd35c");
+  if (k === "jumper") s += band(150, soft, 3) + band(173, soft, 3) + Array.from({ length: 9 }, (_, i) => path(`M${36 + i * 11 - 4.5} ${162 + 5 - Math.abs(i - 4) * 1.1}l4.5-6 4.5 6-4.5 6z`, i % 2 ? "#ffd35c" : print)).join("") + [180.5, 187].map((y, r) => Array.from({ length: 12 }, (_, i) => circ(25 + i * 10 + r * 0, y + 4 - Math.abs(i - 5.5) * .7, 1.5, r ? soft : print)).join("")).join("") + shade + Array.from({ length: 19 }, (_, i) => line(`M${26 + i * 6} 195V200`, deep, 1.8, 'opacity=".5"')).join("") + path("M61 116Q80 128 99 116L102 131Q80 150 58 131Z", soft, seam) + [66, 73, 80, 87, 94].map(x => line(`M${x} ${124 - Math.abs(x - 80) * .16}L${x + (x - 80) * .1} ${139 - Math.abs(x - 80) * .3}`, deep, 1.3, 'opacity=".45"')).join("");
+  if (k === "dungarees") s += [150, 161, 172].map(y => band(y, pale ? soft : mix(o, "#ffffff", .25), 4)).join("") + shade + neck + line("M65 124Q80 145 95 124", mix(o, "#ffffff", .25), 3.5) + path("M55 153Q80 158 105 153L107 182H118V200H42V182H53Z", o, seam) + both(line("M58 154L51 131", o, 9) + line("M55 152L49 132", mix(o, "#ffffff", .35), 1.2, 'stroke-dasharray="3 3"')) + both(circ(59.5, 157, 4, "#ffd35c") + circ(59.5, 157, 1.6, "#c99117")) + path("M67 164H93V179Q80 187 67 179Z", mix(o, "#ffffff", .14), seam) + line("M67 168.5H93", mix(o, "#ffffff", .5), 1.2, 'stroke-dasharray="3 3"') + pic("flowers", 86, 162, .13, "#ffffff", "#ffd35c") + line("M55 190H105", mix(o, "#ffffff", .35), 1.2, 'stroke-dasharray="3 3"');
+  if (k === "denim" || k === "leather") {
+    const j = main, hi = mix(j, "#ffffff", .22), lo = mix(j, "#15131f", .38), st = `stroke="${lo}" stroke-width="1.5" stroke-linejoin="round"`, stitch = (d, c = "#f5cf86") => line(d, c, 1.4, 'stroke-dasharray="3.5 2.5"');
+    s += path("M62 126H98L100 200H60Z", o) + [150, 161, 172, 183, 194].map(y => line(`M61 ${y}H99`, soft, 3.5, 'opacity=".8"')).join("") + neck + line("M65 124Q80 145 95 124", soft, 3.5);
+    if (k === "denim") s += both(path("M62 125Q50 130 50 140L63 200H43Q41 180 43 162L44 134Q52 128 62 125Z", j) + path("M61 126L66 200H58Z", hi, st) + stitch("M45 152H62M59 150L61.5 199M46 157L49 199") + path("M46 158H59.5V163L53 168L46 163Z", hi, st) + circ(53, 164, 1.5, "#f5cf86") + line("M25 182Q33 186 42 184", lo, 1.5) + stitch("M25 186Q33 190 42 188") + [160, 174, 188].map(y => circ(62.5, y, 1.9, "#e9ddc8")).join("")) + shade +
+      both([[63, 121, 6], [58, 126, 7], [55, 133, 7], [57, 140, 7], [62, 146, 6]].map(([x, y, r]) => circ(x, y, r, "#e5d3b5")).join("") + [[63, 120, 5], [58, 125, 6], [55, 132, 6], [57, 139, 6], [62, 145, 5]].map(([x, y, r]) => circ(x, y, r, "#fff4df")).join("")) + pic("hearts", 105, 176, .11, "#ff5f86") + pic("stars", 113, 180, .1, "#ffd35c");
+    else s += both(path("M62 125Q50 130 44 134L43 200H64Z", j) + line("M31 146Q26 160 25 178", hi, 3, 'opacity=".7"') + line("M25 184Q33 188 42 186M25 189Q33 193 42 191", lo, 2)) + shade + path("M98 125L106 150L84 200H104L117 200L116 134Z", j) + line("M104 150L85 199", "#d9d6e2", 2.8, 'stroke-dasharray="2 1.2"') + both(path("M62 119L70 151L55 163L50 150L56 147L45 136Q52 125 62 119Z", hi, st) + circ(54, 137, 1.3, "#e8e6f0") + circ(58, 131, 1.3, "#e8e6f0") + circ(57, 156, 1.3, "#e8e6f0")) + line("M46 178L58 172M101 177L112 172", "#d9d6e2", 2.2) + path("M43 190H117V197H43Z", lo) + `<rect x="73" y="188" width="13" height="11" rx="2" fill="none" stroke="#d9d6e2" stroke-width="2.2"/>`;
+  }
+  if (k === "floral" || k === "dress" || k === "sari") s = path(BODY, sk) + both(path(ARM, mix(sk, "#6b2a1a", .5), 'opacity=".13"') + line("M43 164Q41 184 43 200", mix(sk, "#6b2a1a", .4), 1.8));
+  if (k === "floral") {
+    const bloom = [["#ff8fb0", "#ffd35c"], ["#ffffff", "#ffb02e"], ["#ffd35c", "#e2405c"], ["#b9a4f5", "#ffffff"]];
+    s += path("M51 146Q66 137 80 152Q94 137 109 146L113 180L120 200H40L47 180Z", o, seam) + [[58, 156, .15], [74, 163, .13], [91, 158, .16], [104, 168, .14], [60, 172, .14], [84, 175, .12], [56, 194, .16], [76, 195, .14], [97, 194, .16], [113, 197, .11]].map(([x, y, z], i) => path(`M${x} ${y}q9-1 11 6q-9 1-11-6z`, "#4f9a5c") + pic("flowers", x, y, z, ...(o === bloom[i % 4][0] ? bloom[(i + 1) % 4] : bloom[i % 4]))).join("") + path("M47.5 179Q80 187 112.5 179L114 186Q80 194 46 186Z", soft, seam) + path("M80 186L70 180V192ZM80 186L90 180V192Z", soft, seam) + circ(80, 186, 2.8, deep) +
+      both(path("M50 130Q61 136 56 147Q46 163 30 162Q22 160 27 150Q35 134 50 130Z", o, seam) + line("M46 136Q38 146 35 158M51 139Q46 150 43 159", deep, 1.3, 'opacity=".5"') + path("M29 158Q40 164 52 153", "none", `stroke="${soft}" stroke-width="4.5" stroke-linecap="round"`) + pic("flowers", 42, 148, .11, "#ffffff", "#ffd35c"));
+  }
+  if (k === "dress") {
+    const gold = "#f3c14b", puff = pale ? soft : mix(o, "#ffffff", .2), glit = [soft, "#ffffff", pale ? accent : "#ffe9a8"];
+    s += path("M50 150Q65 138 80 153Q95 138 110 150L112 181L121 200H39L48 181Z", o, seam) + [157, 164, 171, 178].map((y, r) => Array.from({ length: 9 - r % 2 }, (_, i) => circ(54 + i * 6.5 + r % 2 * 3.250, y, i % 4 === r % 4 ? 1.9 : 1.2, glit[(i + r) % 3])).join("")).join("") + path("M47.5 180Q80 187 112.5 180L113.5 186Q80 193 46.5 186Z", gold) + circ(80, 187, 4, "#fff6d8") + circ(80, 187, 2.4, accent) + [[52, 196], [66, 194], [95, 194], [109, 196]].map(([x, y]) => pic("stars", x, y, .09, glit[2])).join("") + line("M60 189L55 200M100 189L105 200M80 192V200", deep, 1.5, 'opacity=".4"') +
+      both(path("M22 160Q18 149 30 145Q36 138 46 142Q55 140 58 149Q52 154 47 157Q43 165 35 163Q27 168 22 160Z", puff, seam) + path("M27 157Q26 150 35 149Q43 145 51 149Q42 153 38 157Q32 161 27 157Z", mix(puff, "#ffffff", .35), 'opacity=".7"') + pic("stars", 34, 155, .06, "#ffffff"));
+  }
+  if (k === "sari") s += path("M49 143Q64 146 80 141Q96 146 111 143L113 200H47Z", deep, seam) + both(path("M50 131Q40 137 31 149L28 166Q36 171 44 167L50 146Z", deep, seam) + line("M28 164Q36 169 44 165", "#ffd35c", 3)) + path("M53 129L66 126Q96 158 122 178L133 200H47V183Q72 176 53 129Z", o, seam) + line("M65 127Q95 159 121 178L132 199", "#ffc933", 5) + line("M65 127Q95 159 121 178L132 199", "#c9821b", 1.2, 'stroke-dasharray="2 3"') + line("M58 133Q82 172 100 199M54 134Q74 174 76 199", deep, 1.5, 'opacity=".4"') + [[70, 150], [78, 166], [92, 172], [66, 186], [88, 190], [108, 188]].map(([x, y]) => pic("flowers", x, y, .07, pale ? accent : "#ffe9a8", "#ffc933")).join("");
+  if (k === "suit") s += shade + path("M62 122L80 178L98 122Z", "#ffffff") + neck + both(path("M64 121L80 141L70 148L60 128Z", "#ffffff", 'stroke="#c9c2cf" stroke-width="1.2" stroke-linejoin="round"')) + (p.extras.includes("bowtie") ? "" : path("M75 140H85L83 148H77Z", accent, `stroke="${mix(accent, "#2a1626", .35)}" stroke-width="1"`) + path("M77 148H83L87 170L80 178L73 170Z", accent) + line("M76 158L84 154M75 166L86 161", "#ffffff", 1.8, 'opacity=".6"')) + both(path("M61 122L80 180L77 188L52 160L58 154L49 148Q50 134 61 122Z", mix(o, "#ffffff", .13), seam)) + line("M80 182V200", deep, 1.8) + circ(84, 189, 2.2, deep) + path("M95 161L98 154L101 159L105 153L107 160Z", "#ffffff") + line("M94 161H109", deep, 2.2) + both(line("M50 184H62", deep, 2));
+  if (k === "tee" || k === "polo" || k === "striped" || k === "hoodie") s += line("M35 146Q31 151 29.5 157", "#ffffff", 2.5, 'opacity=".28"');
+  return s;
+}
+
+// What the character holds, with the arm and hand that hold it
+function heldSvg(k, sk, accent, sleeve) {
+  const rim = mix(sk, "#6b2a1a", .35), hand = (x, y) => circ(x, y, 7.5, rim) + circ(x, y, 6.3, sk), at = (x, y, z, g) => `<g transform="translate(${x} ${y}) scale(${z})">${g}</g>`;
+  const arm = (x, y) => { const d = `M${x > 80 ? 133 : 27} 196Q${x > 80 ? x + 13 : x - 13} ${y + 18} ${x} ${y}`; return line(d, mix(sleeve, "#2a1626", .4), 15.5) + line(d, sleeve, 13); };
+  if (k === "balloon") {
+    const one = (x, y, c, r) => `<g transform="translate(${x} ${y}) rotate(${r})">` + path("M-4 25L0 18L4 25Z", mix(c, "#2a1626", .2)) + path("M0 -20C19 -20 18 6 0 20C-18 6 -19 -20 0 -20Z", c) + path("M9 -13C15 -5 12 6 0 20C14 6 17 -8 9 -13Z", mix(c, "#2a1626", .18), 'opacity=".6"') + line("M-9 -4Q-10 -13 -3 -15", "#ffffff", 3.2, 'opacity=".85"') + "</g>";
+    return line("M126 170Q140 120 137 44M126 170Q150 118 161 32M126 170Q152 130 171 66", "#8b7284", 1.6) + arm(126, 170) + one(161, 8, "#ffc933", 6) + one(136, 20, "#ff6f94", -9) + one(172, 41, "#58aee6", 13) + path("M126 160l-7-5v9zM126 160l7-5v9z", "#ff6f94") + hand(126, 170);
+  }
+  if (k === "flowers") return arm(112, 168) + line("M112 166L104 138M112 166L116 132M112 166L128 140", "#4a9e5c", 3) + at(92, 122, .24, PIC.flowers[1]("#ff8fb0", "#ffd35c")) + at(105, 112, .24, PIC.flowers[1]("#ffffff", "#ffc933")) + at(117, 124, .24, PIC.flowers[1]("#b48cf0", "#ffd35c")) + path("M100 148L112 176L126 148Q113 156 100 148Z", "#fff3e0", 'stroke="#d9c3a6" stroke-width="1.2"') + hand(112, 168);
+  if (k === "cupcake") return arm(124, 172) + path("M100 150H126L122 171H104Z", "#a86f45") + line("M107 152L109 169M113 152V169M119 152L117 169", "#ffe9c7", 1.8) + path("M97 151Q95 141 103 140Q104 131 113 130Q122 131 123 140Q131 141 129 151Q113 157 97 151Z", "#ff9dbb", 'stroke="#d9728f" stroke-width="1.2"') + circ(113, 129, 4, "#e2405c") + hand(123, 172);
+  if (k === "coffee") return arm(122, 165) + line("M106 134q-4-5 0-9M114 134q-4-5 0-9", "#ffffff", 2.5) + path("M98 142H122L119 174H101Z", "#fff8ef", 'stroke="#c9b6a4" stroke-width="1.5"') + path("M99 150H121L119.5 165H100.5Z", accent) + pic("hearts", 110, 157.5, .08, "#ffffff") + `<rect x="96" y="138" width="28" height="6" rx="3" fill="#6b4a3a"/>` + hand(122, 164);
+  if (k === "book") {
+    const cover = mix(accent, "#2a1626", .12);
+    return arm(46, 172) + arm(114, 172) + path("M41 149Q61 141 80 151Q99 141 119 149V189Q99 181 80 191Q61 181 41 189Z", cover, `stroke="${mix(accent, "#2a1626", .45)}" stroke-width="2" stroke-linejoin="round"`) + path("M45 147Q63 140 80 150Q97 140 115 147V184Q97 177 80 187Q63 177 45 184Z", "#e6d6bd") + path("M46 145Q63 138 80 148V185Q63 175 46 182Z", "#fffaf0") + path("M114 145Q97 138 80 148V185Q97 175 114 182Z", "#fff4e2") + path("M80 148V185Q74 180 70 179V145Q76 146 80 148Z", "#d9c3a6", 'opacity=".4"') +
+      line("M52 151Q63 148 73 152M52 158Q63 155 73 159M52 165Q63 162 73 166M52 172Q60 169 66 171", "#b9a68f", 1.8) + pic("hearts", 98, 157, .17, accent) + line("M88 171Q98 167 108 169", "#b9a68f", 1.8) + path("M85 147L90 145V163L87.5 160L85 164Z", "#ffc933") + hand(45, 172) + hand(115, 172);
+  }
+  if (k === "controller") return arm(47, 174) + arm(113, 174) + path("M56 154Q80 147 104 154Q115 158 114 175Q110 184 101 175L96 170H64L59 175Q50 184 46 175Q45 158 56 154Z", "#f4f1fa", 'stroke="#8d8796" stroke-width="2"') + line("M62 158V166M58 162H66", INK, 3) + circ(94, 162, 2.6, "#4a9e5c") + circ(100, 158, 2.6, "#e2405c") + circ(100, 166, 2.6, "#2f7fd0") + circ(76, 163, 2, "#8d8796") + circ(84, 163, 2, "#8d8796") + hand(47, 173) + hand(113, 173);
+  if (k === "guitar") return arm(122, 140) + `<g transform="translate(0 6) rotate(-28 80 158)">` + `<rect x="92" y="154" width="56" height="7" rx="2" fill="#6b4a3a"/><rect x="146" y="151" width="13" height="13" rx="3" fill="#3a2a26"/>` + circ(58, 158, 20.5, "#8a5426") + circ(82, 158, 16.5, "#8a5426") + circ(58, 158, 19, "#d08e4a") + circ(82, 158, 15, "#d08e4a") + circ(70, 158, 7, "#3a2a26") + `<rect x="47" y="151" width="4" height="14" rx="1.5" fill="#3a2a26"/>` + line("M50 156H148M50 159H148", "#fff3e0", 1) + "</g>" + arm(62, 178) + hand(63, 177) + hand(122, 142);
   return "";
 }
 
 function personSvg(p, accent, label = "The birthday person's character") {
   const sk = SKINS[p.skin], hc = HAIRCOLORS[p.hairColor], has = x => p.extras.includes(x), hatOn = FULLHATS.some(has), hair = HAIRS[p.hair];
-  const warm = mix(sk, "#6b2a1a", .3), dark = "#2b161d", flip = g => g + `<g transform="translate(160 0) scale(-1 1)">${g}</g>`;
+  const warm = mix(sk, "#6b2a1a", .3), dark = "#2b161d", flip = both;
   let s = "";
-  if (has("chair")) s += `<rect x="28" y="112" width="104" height="72" rx="12" fill="#5b5f7a"/>` + line("M28 122H12M132 122H148", "#3a3a52", 7);
+  if (has("chair")) s += `<rect x="26" y="112" width="108" height="88" rx="12" fill="#5b5f7a"/>` + line("M28 122H12M132 122H148", "#3a3a52", 7);
   if (hair[1]) s += hair[1](hc, accent);
-  // Neck, body and clothes
-  const o = p.outfit, pale = lum(o) > .7, soft = pale ? mix(o, accent, .3) : mix(o, "#ffffff", .5), deep = mix(o, "#2a1626", .35), cl = p.clothes, print = pale ? accent : "#ffffff", body = "M24 184C24 138 50 124 80 124S136 138 136 184Z", neck = path("M66 124q14 15 28 0z", sk);
-  const jacket = cl === "denim" ? "#5b82b5" : "#38323f";
-  s += path("M70 100h20v26H70z", sk) + path("M70 110h20v5Q80 124 70 116Z", warm) + path(body, o) + neck;
-  if (cl === "tee") s += line("M65 125Q80 143 95 125", deep, 2.5) + `<g transform="translate(69 146) scale(.22)">${PIC.hearts[1](print)}</g>`;
-  if (cl === "striped") s += [147, 160, 173].map((y, i) => line(`M${[38, 31, 28][i]} ${y}Q80 ${y + 7} ${[122, 129, 132][i]} ${y}`, print, 5)).join("") + line("M65 125Q80 143 95 125", deep, 2.5);
-  if (cl === "polo") s += path("M64 123L80 141L70 150L56 128ZM96 123L80 141L90 150L104 128Z", soft) + line("M80 142V160", deep, 2.5) + circ(80, 149, 1.8, "#fff") + circ(80, 156, 1.8, "#fff");
-  if (cl === "shirt") s += line("M80 140V184", deep, 2) + path("M64 122L80 140L68 149L54 128ZM96 122L80 140L92 149L106 128Z", soft, `stroke="${deep}" stroke-width="1.5" stroke-linejoin="round"`) + [151, 163, 175].map(y => circ(84, y, 2, deep)).join("") + path("M98 156h16v13q-8 5-16 0z", deep, 'opacity=".45"');
-  if (cl === "hoodie") s += path("M52 126Q80 160 108 126L114 134Q80 176 46 134Z", deep) + line("M70 148v18M90 148v18", "#ffffff", 3);
-  if (cl === "jumper") s += path("M62 120Q80 142 98 120L102 129Q80 153 58 129Z", soft) + [0, 1, 2, 3, 4, 5].map(i => path(`M${36 + i * 15} 160l7-8 7 8-7 8z`, print)).join("") + line("M32 174H128", soft, 4);
-  if (cl === "dungarees") s += path(body, "#fff6ea") + [148, 160].map(y => line(`M38 ${y}H122`, mix(o, "#ffffff", .25), 4)).join("") + neck + path("M56 146H104V184H56Z", o) + line("M58 147L50 129M102 147L110 129", o, 8) + circ(59, 149, 4, "#ffd35c") + circ(101, 149, 4, "#ffd35c") + path("M69 158h22v10q-11 8-22 0z", deep, 'opacity=".5"');
-  if (cl === "denim" || cl === "leather") {
-    const j = jacket, seam = cl === "denim" ? "#f2cf8b" : "#8d8796";
-    s += line("M65 125Q80 143 95 125", deep, 2.5) + flip(path("M24 184C24 142 42 129 62 125L68 184Z", j) + path("M62 122L70 150L52 142L50 129Z", mix(j, "#ffffff", .2)) + line("M67 156L69 183", seam, 2, 'stroke-dasharray="4 4"') + (cl === "denim" ? path("M38 158h16v11q-8 5-16 0z", mix(j, "#1d2c4a", .25)) + circ(46, 161, 1.8, seam) : line("M38 160L54 166", seam, 2.5)));
-  }
-  if (cl === "floral" || cl === "dress") s += path("M58 126Q80 158 102 126L96 124Q80 140 64 124Z", sk);
-  if (cl === "floral") s += [[40, 158], [58, 150], [76, 162], [96, 152], [116, 162], [56, 174], [96, 176], [34, 176], [124, 178]].map(([x, y]) => `<g transform="translate(${x - 6} ${y - 6}) scale(.13)">${PIC.flowers[1](print, "#ffc933")}</g>`).join("");
-  if (cl === "dress") s += [64, 71, 80, 89, 96].map((x, i) => circ(x, [130, 136, 139, 136, 130][i], 3, "#fff6d8")).join("") + [[44, 160], [64, 170], [98, 168], [118, 158]].map(([x, y]) => `<g transform="translate(${x - 5} ${y - 5}) scale(.1)">${PIC.stars[1](pale ? accent : "#fff6d8")}</g>`).join("");
-  if (cl === "sari") s += path("M36 136Q48 126 64 124L136 172V184H92Z", soft) + line("M62 125L136 174", "#ffc933", 4);
-  if (cl === "suit") s += path("M64 124L80 170L96 124Z", "#ffffff") + path("M64 124L80 172L56 146ZM96 124L80 172L104 146Z", deep) + (has("bowtie") ? "" : path("M76 132H84L86 158L80 166L74 158Z", accent));
+  s += path("M70 100h20v26H70z", sk) + clothesSvg(p, sk, accent) + path("M70 112Q80 120 90 112V117Q80 127 70 117Z", warm);
   // Round the neck
   if (has("pearls")) s += [[63, 124], [67, 131], [73, 136], [80, 138], [87, 136], [93, 131], [97, 124]].map(([x, y]) => circ(x, y, 3.4, "#d9cdd6") + circ(x - .3, y - .3, 2.9, "#fffaf2")).join("");
   if (has("chain")) s += line("M65 122Q80 156 95 122", "#e0a526", 2) + `<g transform="translate(74 136) scale(.12)">${PIC.hearts[1]("#e2405c")}</g>`;
   if (has("bowtie")) s += path("M80 133L63 124V143ZM80 133L97 124V143Z", accent) + circ(80, 133, 4.5, mix(accent, "#2a1626", .3));
   if (has("muffler")) s += path("M88 130L108 134L104 172L88 170Z", mix(accent, "#2a1626", .18)) + line("M91 164L103 166", "#ffffff", 3) + path("M54 116Q80 134 106 116Q114 126 106 136Q80 150 54 136Q46 126 54 116Z", accent) + line("M62 128Q80 138 98 128", mix(accent, "#ffffff", .45), 3);
-  if (has("chair")) for (const x of [21, 139]) s += `<circle cx="${x}" cy="164" r="17" fill="none" stroke="${INK}" stroke-width="6"/>` + circ(x, 164, 4, accent);
+  if (has("chair")) for (const x of [21, 139]) s += `<circle cx="${x}" cy="181" r="17" fill="none" stroke="${INK}" stroke-width="6"/>` + circ(x, 181, 4, accent);
   if (has("headphones")) s += line("M44 78C40 24 120 24 116 78", INK, 7);
   // Head and face: the same shapes on every skin tone
   s += flip(circ(46, 80, 7, sk) + line("M44 78Q48 80 45 84", warm, 1.8)) + oval(80, 78, 34, 37, sk);
@@ -274,11 +308,11 @@ function personSvg(p, accent, label = "The birthday person's character") {
   if (has("crown")) s += path("M54 44L50 14L66 28L80 8L94 28L110 14L106 44Q80 34 54 44Z", "#ffc933") + circ(80, 29, 4, "#e2405c");
   if (has("bow")) s += `<g transform="translate(${hatOn ? "106 58" : "102 42"}) rotate(18)">` + path("M0 0L-17 -11Q-20 0 -17 11ZM0 0L17 -11Q20 0 17 11Z", accent, `stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"`) + circ(0, 0, 5, mix(accent, "#2a1626", .25)) + "</g>";
   if (has("flower")) s += `<g transform="translate(${hatOn ? "100 48" : "98 34"}) scale(.32)">${PIC.flowers[1]("#ff8fb0", "#ffd35c")}</g>`;
-  if (p.hold && p.hold !== "none") s += heldSvg(p.hold, sk, accent);
-  const chair = has("chair") ? 18 : 0, one = p.pet && p.pet !== "none", two = p.pet2 && p.pet2.pet !== "none", left = two ? -56 - chair : 0, right = one ? 212 + chair : 160;
-  if (one) s += `<g transform="translate(${140 + chair} 112) scale(.7)">${petSvg(p)}</g>`;
-  if (two) s += `<g transform="translate(${20 - chair} 112) scale(-.7 .7)">${petSvg(p.pet2)}</g>`;
-  return `<svg viewBox="${left} -16 ${right - left} 200" role="img" aria-label="${label}">${s}</svg>`;
+  if (p.hold && p.hold !== "none") s += heldSvg(p.hold, sk, accent, BARE.includes(p.clothes) ? sk : sleeveOf(p));
+  const chair = has("chair") ? 18 : 0, one = p.pet && p.pet !== "none", two = p.pet2 && p.pet2.pet !== "none", left = two ? -56 - chair : 0, right = Math.max(one ? 212 + chair : 160, p.hold === "balloon" ? 194 : 0);
+  if (one) s += `<g transform="translate(${140 + chair} 128) scale(.7)">${petSvg(p)}</g>`;
+  if (two) s += `<g transform="translate(${20 - chair} 128) scale(-.7 .7)">${petSvg(p.pet2)}</g>`;
+  return `<svg viewBox="${left} -16 ${right - left} 216" role="img" aria-label="${label}">${s}</svg>`;
 }
 
 /* Doodles are saved as drawing steps, which also lets them replay */
