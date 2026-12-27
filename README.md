@@ -4,14 +4,14 @@ Make a birthday wall, send one link, and let friends fill it with notes, doodles
 
 - Friends need no account
 - Walls for yourself, or a surprise for a friend with a secret handover link
-- Design your own wall, cake and character
+- Design your own wall, cake, character and pets; friends can add a mini character too
 - Optional quiz, time capsules, awards, recap and thank-you cards
 
 ## How it works
 
 A static site (`index.html`, `style.css`, `art.js`, `app.js`) talks to Supabase. There is no build step.
 
-`supabase/schema.sql` creates the database. Visitors have no direct table access: every read and write goes through functions that decide what each person may see. `supabase/test.sql` checks those rules and undoes itself.
+`supabase/schema.sql` creates the database. Visitors have no direct table access: every read and write goes through functions that decide what each person may see. If your database is older than the code, run the files in `supabase/updates/` in order. `supabase/test.sql` checks those rules and undoes itself.
 
 ## Run it yourself
 

@@ -147,12 +147,26 @@ const EYEWEAR = { glasses: "Glasses", square: "Square glasses", shades: "Sunglas
 const EXTRAS = { ...HEADWEAR, ...EYEWEAR, studs: "Studs", hoops: "Hoops", pearls: "Pearls", chain: "Heart necklace", muffler: "Neck scarf", bowtie: "Bow tie", lashes: "Lashes", freckles: "Freckles", bindi: "Bindi", beard: "Beard", moustache: "Moustache", aid: "Hearing aid", chair: "Wheelchair" };
 const FULLHATS = ["hat", "crown", "beanie", "cap", "sunhat"];
 const CLOTHES = { tee: "T-shirt", striped: "Striped tee", polo: "Polo", shirt: "Shirt", hoodie: "Hoodie", jumper: "Knit jumper", dungarees: "Dungarees", denim: "Denim jacket", leather: "Leather jacket", floral: "Floral dress", dress: "Party dress", sari: "Sari", suit: "Suit" };
-const PETS = { none: "No pet", cat: "Cat", dog: "Dog" };
+const FACES = { happy: "Happy", laugh: "Laughing", wink: "Wink", hearts: "Heart eyes", cheeky: "Cheeky", wow: "Surprised", sleepy: "Sleepy" };
+const HOLDS = { none: "Nothing", balloon: "Balloon", flowers: "Flowers", cupcake: "Cupcake", coffee: "Coffee", book: "Book", controller: "Game controller", guitar: "Guitar" };
+const PETS = { none: "No pet", cat: "Cat", dog: "Dog", hamster: "Hamster", fish: "Fish" };
+const FINS = { orange: ["Orange", "#ff8a3d"], gold: ["Gold", "#ffc933"], red: ["Red", "#e2405c"], blue: ["Blue", "#2f7fd0"], purple: ["Purple", "#a26be0"] };
 const COATS = { white: ["White", "#fdf8f4"], cream: ["Cream", "#f0d5a8"], ginger: ["Ginger", "#f2a65a"], brown: ["Brown", "#a86f45"], grey: ["Grey", "#a9adba"], black: ["Black", "#4a434d"] };
 const MARKS = { plain: "Plain", patches: "Patches", stripes: "Stripes", socks: "White socks" };
 const PATCHES = { white: "#a86f45", cream: "#b9793f", ginger: "#fff3e0", brown: "#fff3e0", grey: "#ffffff", black: "#ffffff" };
 
+const petEye = (x, y) => circ(x, y, 5.6, "#ffffff") + circ(x, y, 4.5, INK) + circ(x + 1.5, y - 1.5, 1.5, "#ffffff");
 function petSvg(p) {
+  if (p.pet === "fish") {
+    const c = FINS[p.fin][1], d = mix(c, "#2a1626", .25);
+    return circ(50, 64, 37, "#8fb9cf") + circ(50, 64, 35, "#eaf7fd") + path("M16.5 54Q34 48 50 54T83.5 54A35 35 0 1 1 16.5 54Z", "#a9dcf2") + path("M24 86Q50 74 76 86Q64 99 50 99Q36 99 24 86Z", "#f0cf8e") +
+      path("M62 66L78 55Q74 66 78 78Z", d) + path("M42 56Q52 46 58 57Z", d) + oval(48, 66, 18, 12, c) + path("M50 66q8 1 7 8-8 0-7-8z", d) + petEye(39, 64) + circ(29, 50, 2.5, "#ffffff") + circ(25, 42, 1.8, "#ffffff") + oval(50, 29.5, 21, 3.5, "#ffffff", 'stroke="#8fb9cf" stroke-width="2"');
+  }
+  if (p.pet === "hamster") {
+    const f = COATS[p.coat][1], edge = mix(f, INK, .28), st = `stroke="${edge}" stroke-width="2"`;
+    return circ(27, 40, 10, f).replace("/>", ` ${st}/>`) + circ(73, 40, 10, f).replace("/>", ` ${st}/>`) + circ(27, 40, 5, "#f7b0bb") + circ(73, 40, 5, "#f7b0bb") + oval(50, 68, 34, 32, f, st) + path("M17.5 62Q20 37 50 36.5Q80 37 82.5 62Q66 44 50 60Q34 44 17.5 62Z", mix(f, "#a8703f", .45)) + oval(50, 82, 20, 16, mix(f, "#ffffff", .7)) + oval(34, 68, 11, 9, mix(f, "#ffffff", .7)) + oval(66, 68, 11, 9, mix(f, "#ffffff", .7)) +
+      petEye(37, 56) + petEye(63, 56) + oval(50, 62, 4, 3, "#d9546c") + line("M45 67Q48 70 50 66Q52 70 55 67", INK, 2) + oval(43, 82, 5, 4, "#f7b0bb") + oval(57, 82, 5, 4, "#f7b0bb") + oval(38, 99, 8, 4, "#f7b0bb") + oval(62, 99, 8, 4, "#f7b0bb");
+  }
   const cat = p.pet === "cat", f = COATS[p.coat][1], m = PATCHES[p.coat], edge = mix(f, INK, .28), ear = cat ? "#f7b0bb" : p.marks === "patches" ? m : mix(f, INK, .16), st = `stroke="${edge}" stroke-width="2" stroke-linejoin="round"`;
   let s = cat ? line("M72 94Q102 92 92 62", edge, 12) + line("M72 94Q102 92 92 62", f, 8.5) : line("M74 90Q90 84 90 68", edge, 12) + line("M74 90Q90 84 90 68", f, 8.5);
   s += path("M22 100C18 58 82 58 78 100Z", f, st);
@@ -169,12 +183,25 @@ function petSvg(p) {
   if (!cat && p.ears !== "pointy") s += oval(23, 38, 9.5, 21, ear, st) + oval(77, 38, 9.5, 21, ear, st);
   if (p.collar !== "none") s += line(cat ? "M32 68Q50 76 68 68" : "M32 65Q50 75 68 65", p.collar, 6) + circ(50, cat ? 75 : 73, 4.5, "#ffd35c");
   if (!cat) s += oval(50, 51, 15, 11.5, mix(f, "#ffffff", .65));
-  for (const x of [38, 62]) s += circ(x, cat ? 42 : 35, 5.6, "#ffffff") + circ(x, cat ? 42 : 35, 4.5, INK) + circ(x + 1.5, cat ? 40.5 : 33.5, 1.5, "#ffffff");
+  for (const x of [38, 62]) s += petEye(x, cat ? 42 : 35);
   s += cat ? path("M46 50h8l-4 5z", "#d9546c") + line("M44 58Q47 60 50 56Q53 60 56 58", INK, 2) + line("M14 48l14 3M14 58l14-2M86 48l-14 3M86 58l-14-2", mix(f, INK, .6), 1.8) : path("M46 55q4 12 8 0z", "#f07a8c") + oval(50, 47, 6, 4, INK) + line("M42 53Q46 57 50 53Q54 57 58 53", INK, 2);
   return s;
 }
 
-function personSvg(p, accent) {
+// What the character holds, with the hand that holds it
+function heldSvg(k, sk, accent) {
+  const hand = (x, y) => circ(x, y, 7.5, mix(sk, "#6b2a1a", .3)) + circ(x, y, 6.3, sk), at = (x, y, z, g) => `<g transform="translate(${x} ${y}) scale(${z})">${g}</g>`;
+  if (k === "balloon") return line("M118 166Q130 110 140 40", "#ffffff", 2) + at(119, 6, .42, path("M50 4C88 4 86 54 50 74C14 54 12 4 50 4ZM42 82L50 70L58 82Z", accent) + line("M32 38q0-16 13-21", "#ffffff", 6)) + hand(118, 166);
+  if (k === "flowers") return line("M112 166L104 138M112 166L116 132M112 166L128 140", "#4a9e5c", 3) + at(92, 122, .24, PIC.flowers[1]("#ff8fb0", "#ffd35c")) + at(105, 112, .24, PIC.flowers[1]("#ffffff", "#ffc933")) + at(117, 124, .24, PIC.flowers[1]("#b48cf0", "#ffd35c")) + path("M100 148L112 172L126 148Q113 156 100 148Z", "#fff3e0") + hand(112, 166);
+  if (k === "cupcake") return path("M100 150H126L122 170H104Z", "#a86f45") + line("M107 152L109 168M113 152V168M119 152L117 168", "#ffe9c7", 1.8) + path("M97 151Q95 141 103 140Q104 131 113 130Q122 131 123 140Q131 141 129 151Q113 157 97 151Z", "#ff9dbb") + circ(113, 129, 4, "#e2405c") + hand(124, 168);
+  if (k === "coffee") return line("M106 134q-4-5 0-9M114 134q-4-5 0-9", "#ffffff", 2.5) + path("M98 142H122L119 172H101Z", "#fff8ef", 'stroke="#c9b6a4" stroke-width="1.5"') + path("M99 150H121L119.5 163H100.5Z", accent) + `<rect x="96" y="138" width="28" height="6" rx="3" fill="#6b4a3a"/>` + hand(122, 160);
+  if (k === "book") return path("M50 146Q66 140 80 148Q94 140 110 146V178Q94 172 80 180Q66 172 50 178Z", accent, `stroke="${mix(accent, "#2a1626", .35)}" stroke-width="2" stroke-linejoin="round"`) + line("M80 149V179", mix(accent, "#2a1626", .35), 2) + at(89, 153, .13, PIC.hearts[1]("#ffffff")) + line("M58 155L72 154M58 162L72 161", "#ffffff", 2.2) + hand(49, 166) + hand(111, 166);
+  if (k === "controller") return path("M56 152Q80 145 104 152Q115 156 114 173Q110 182 101 173L96 168H64L59 173Q50 182 46 173Q45 156 56 152Z", "#f4f1fa", 'stroke="#8d8796" stroke-width="2"') + line("M62 156V164M58 160H66", INK, 3) + circ(94, 160, 2.6, "#4a9e5c") + circ(100, 156, 2.6, "#e2405c") + circ(100, 164, 2.6, "#2f7fd0") + circ(76, 161, 2, "#8d8796") + circ(84, 161, 2, "#8d8796") + hand(47, 170) + hand(113, 170);
+  if (k === "guitar") return `<g transform="rotate(-28 80 158)">` + `<rect x="92" y="154" width="56" height="7" rx="2" fill="#6b4a3a"/><rect x="146" y="151" width="13" height="13" rx="3" fill="#3a2a26"/>` + circ(58, 158, 19, "#c4813f") + circ(82, 158, 15, "#c4813f") + circ(70, 158, 7, "#3a2a26") + `<rect x="47" y="151" width="4" height="14" rx="1.5" fill="#3a2a26"/>` + line("M50 156H148M50 159H148", "#fff3e0", 1) + "</g>" + hand(64, 172) + hand(122, 136);
+  return "";
+}
+
+function personSvg(p, accent, label = "The birthday person's character") {
   const sk = SKINS[p.skin], hc = HAIRCOLORS[p.hairColor], has = x => p.extras.includes(x), hatOn = FULLHATS.some(has), hair = HAIRS[p.hair];
   const warm = mix(sk, "#6b2a1a", .3), dark = "#2b161d", flip = g => g + `<g transform="translate(160 0) scale(-1 1)">${g}</g>`;
   let s = "";
@@ -212,9 +239,12 @@ function personSvg(p, accent) {
   if (has("beard")) s += path("M47 82Q48 118 80 120Q112 118 113 82Q106 98 92 94Q80 88 68 94Q54 98 47 82Z", hc);
   s += flip(oval(57.5, 89, 5.5, 4, "#ff5f7d", 'opacity=".42"'));
   const iris = EYES[p.eyes][1];
-  for (const x of [66, 94]) s += oval(x, 77, 7, 7.5, "#ffffff", `stroke="${dark}" stroke-width="1.2" stroke-opacity=".35"`) + circ(x, 77.5, 5, iris) + circ(x, 77.5, 2.7, "#1c0d10") + circ(x + 1.8, 75.3, 1.6, "#ffffff");
-  s += flip(line("M59 74.500Q65.500 67.5 73 74", dark, 2.5) + (has("lashes") ? line("M59.500 74L55.500 71M62 71.300L59.500 67.3", dark, 2) : "") + line("M58 64.500Q65 60 72 63.5", mix(mix(hc, dark, .35), sk, .12), 3));
-  s += line("M78 87Q81 90 84 86.5", warm, 2.4) + path("M69 95Q80 99 91 95Q89 107 80 107Q71 107 69 95Z", "#7d2338") + path("M71.500 96.300Q80 99 88.5 96.300L87.500 99.800Q80 102 72.5 99.800Z", "#ffffff") + oval(80, 104.8, 4, 1.8, "#f0788c");
+  const mood = p.face, closed = d => line(d, dark, 3), shut = { laugh: "M59 79Q66 70 73 79", sleepy: "M59 76Q66 83 73 76" }[mood], openEye = x => mood === "hearts" ? `<g transform="translate(${x - 9} 68) scale(.18)">${PIC.hearts[1]("#e8264f")}</g>` : oval(x, 77, 7, 7.5, "#ffffff", `stroke="${dark}" stroke-width="1.2" stroke-opacity=".35"`) + circ(x, 77.5, 5, iris) + circ(x, 77.5, 2.7, "#1c0d10") + circ(x + 1.8, 75.3, 1.6, "#ffffff"), lid = line("M59 74.5Q65.5 67.5 73 74", dark, 2.5) + (has("lashes") ? line("M59.5 74L55.5 71M62 71.3L59.5 67.3", dark, 2) : "");
+  s += shut ? flip(closed(shut)) : openEye(66) + (mood === "wink" ? closed("M87 79Q94 70 101 79") : openEye(94)) + (mood === "hearts" ? "" : mood === "wink" ? lid : flip(lid));
+  s += flip(`<g transform="translate(0 ${mood === "wow" ? -3 : 0})">` + line("M58 64.5Q65 60 72 63.5", mix(mix(hc, dark, .35), sk, .12), 3) + "</g>");
+  s += line("M78 87Q81 90 84 86.5", warm, 2.4) + (mood === "wow" ? oval(80, 100, 5, 6.5, "#7d2338") + oval(80, 103.5, 3, 2, "#f0788c")
+    : mood === "sleepy" ? oval(80, 99, 3.5, 3, "#7d2338") + line("M117 40h9l-9 10h9M130 22h7l-7 8h7", "#ffffff", 3)
+    : path(mood === "laugh" ? "M66 93Q80 98 94 93Q92 110 80 110Q68 110 66 93Z" : "M69 95Q80 99 91 95Q89 107 80 107Q71 107 69 95Z", "#7d2338") + path("M71.5 96.3Q80 99 88.5 96.3L87.5 99.8Q80 102 72.5 99.8Z", "#ffffff") + (mood === "cheeky" ? path("M75 102Q80 100 86 102V108Q85 113 80.5 113Q76 113 75 108Z", "#f0788c") + line("M80.5 103V108", "#d0556d", 1.5) : oval(80, mood === "laugh" ? 106.5 : 104.8, 4, 1.8, "#f0788c")));
   if (has("moustache")) s += path("M80 91Q73 86 65 92Q60 95 57 91Q60 101 70 98Q77 97 80 94Q83 97 90 98Q100 101 103 91Q100 95 95 92Q87 86 80 91Z", hc);
   if (has("freckles")) s += [[60, 86], [65, 89.5], [56, 92], [100, 86], [95, 89.5], [104, 92]].map(([x, y]) => circ(x, y, 1.4, mix(sk, "#4d1f10", .5))).join("");
   if (hair[2]) s += hair[2](hc, accent);
@@ -225,7 +255,7 @@ function personSvg(p, accent) {
   if (has("hoops")) s += flip(`<circle cx="44" cy="95" r="7" fill="none" stroke="#e0a526" stroke-width="2.8"/>`);
   if (has("headphones")) s += flip(`<rect x="36" y="66" width="14" height="27" rx="7" fill="${accent}"/>`);
   const frame = (d, fill, c = INK) => `<g fill="${fill}" stroke="${c}" stroke-width="3" stroke-linejoin="round">${d}</g>`;
-  if (has("glasses")) s += frame(`<circle cx="65.5" cy="78" r="12"/><circle cx="94.5" cy="78" r="12"/><path d="M77.500 77h5" fill="none"/>`, "#ffffff2e");
+  if (has("glasses")) s += frame(`<circle cx="65.5" cy="78" r="12"/><circle cx="94.5" cy="78" r="12"/><path d="M77.5 77h5" fill="none"/>`, "#ffffff2e");
   if (has("square")) s += frame(`<rect x="53" y="68" width="24" height="20" rx="5"/><rect x="83" y="68" width="24" height="20" rx="5"/><path d="M77 75h6" fill="none"/>`, "#ffffff2e");
   if (has("shades")) s += frame(`<path d="M52 69H77V78Q75 90 64 90Q53 89 52 69ZM108 69H83V78Q85 90 96 90Q107 89 108 69Z"/><path d="M77 72h6" fill="none"/>`, "#2c2335") + line("M58 74L63 73M88 74L93 73", "#ffffff88", 2.5);
   if (has("heartshades")) s += flip(`<g transform="translate(49 62) scale(.33)">${PIC.hearts[1]("#ff4f7b")}</g>`) + line("M77 74h6", "#d92f5b", 3) + line("M58 73L61 71M87 73L90 71", "#ffffffaa", 2.5);
@@ -237,9 +267,11 @@ function personSvg(p, accent) {
   if (has("crown")) s += path("M54 44L50 14L66 28L80 8L94 28L110 14L106 44Q80 34 54 44Z", "#ffc933") + circ(80, 29, 4, "#e2405c");
   if (has("bow")) s += `<g transform="translate(${hatOn ? "106 58" : "102 42"}) rotate(18)">` + path("M0 0L-17 -11Q-20 0 -17 11ZM0 0L17 -11Q20 0 17 11Z", accent, `stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"`) + circ(0, 0, 5, mix(accent, "#2a1626", .25)) + "</g>";
   if (has("flower")) s += `<g transform="translate(${hatOn ? "100 48" : "98 34"}) scale(.32)">${PIC.flowers[1]("#ff8fb0", "#ffd35c")}</g>`;
-  const pet = p.pet !== "none";
-  if (pet) s += `<g transform="translate(${has("chair") ? 158 : 140} 112) scale(.7)">${petSvg(p)}</g>`;
-  return `<svg viewBox="0 -16 ${pet ? (has("chair") ? 230 : 212) : 160} 200" role="img" aria-label="The birthday person's character">${s}</svg>`;
+  if (p.hold && p.hold !== "none") s += heldSvg(p.hold, sk, accent);
+  const chair = has("chair") ? 18 : 0, one = p.pet && p.pet !== "none", two = p.pet2 && p.pet2.pet !== "none", left = two ? -56 - chair : 0, right = one ? 212 + chair : 160;
+  if (one) s += `<g transform="translate(${140 + chair} 112) scale(.7)">${petSvg(p)}</g>`;
+  if (two) s += `<g transform="translate(${20 - chair} 112) scale(-.7 .7)">${petSvg(p.pet2)}</g>`;
+  return `<svg viewBox="${left} -16 ${right - left} 200" role="img" aria-label="${label}">${s}</svg>`;
 }
 
 /* Doodles are saved as drawing steps, which also lets them replay */
