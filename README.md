@@ -9,7 +9,7 @@ Make a birthday wall, send one link, and let friends fill it with notes, doodles
 
 ## How it works
 
-A static site (`index.html`, `style.css`, `art.js`, `app.js`) talks to Supabase. There is no build step.
+A static site (`index.html`, `style.css`, `art.js`, `app.js`) talks to Supabase. There is no build step. Run `./stamp.sh` before each release so browsers fetch matching files.
 
 `supabase/schema.sql` creates the database. Visitors have no direct table access: every read and write goes through functions that decide what each person may see. If your database is older than the code, run the files in `supabase/updates/` in order. `supabase/test.sql` checks those rules and undoes itself.
 
