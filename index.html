@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="Leave a note, a doodle or a song on the birthday wall.">
+<title>Birthday wall</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎂</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Chango&family=Gochi+Hand&family=Pixelify+Sans:wght@500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title"></h1>
+    <p id="sub"></p>
+  </div>
+  <div class="bar">
+    <div class="seg" id="views" role="group" aria-label="View">
+      <button data-v="board">Board</button><button data-v="list">List</button>
+    </div>
+    <div class="seg" id="zoom" role="group" aria-label="Zoom">
+      <button data-z="-1" aria-label="Zoom out">−</button><button data-z="0">Fit</button><button data-z="1" aria-label="Zoom in">+</button>
+    </div>
+    <button class="btn go" id="add">Make a card</button>
+  </div>
+</header>
+<main id="view" tabindex="0" aria-label="Birthday cards">
+  <div id="sizer"><div id="board"></div></div>
+</main>
+<div id="empty" role="status"><strong>Loading the wall…</strong></div>
+<p id="toast" role="status"></p>
+
+<dialog id="dlg" aria-labelledby="dlgT">
+  <form id="form" novalidate>
+    <div class="top"><h2 id="dlgT">Make a card</h2><button type="button" class="btn" id="cancel">Close</button></div>
+    <div class="maker">
+      <div class="stage">
+        <div class="card" id="draft">
+          <div class="paper"><canvas id="pad" width="800" height="600" aria-label="Drawing area"></canvas><span id="hint">Draw here</span></div>
+          <label class="sr" for="msg">Message</label>
+          <textarea id="msg" class="msg" rows="3" maxlength="300" placeholder="Write a wish, a memory, an inside joke…"></textarea>
+          <label class="sr" for="name">Your name</label>
+          <input id="name" class="who" maxlength="40" autocomplete="given-name" placeholder="Your name">
+        </div>
+        <div class="acts"><button type="button" class="btn" id="undo">Undo</button><button type="button" class="btn" id="clear">Clear drawing</button><button type="button" class="btn" id="play">Replay</button></div>
+      </div>
+      <div class="tools">
+        <div class="seg wide" id="tabs" role="group" aria-label="Tools"><button type="button" data-t="draw">Doodle</button><button type="button" data-t="design">Card design</button></div>
+        <div id="t-draw">
+          <h3>Draw</h3><div class="opts" id="pens"></div>
+          <h3>Shapes</h3><div class="opts" id="shapes"></div>
+          <label class="check"><input type="checkbox" id="fill" checked> Fill shapes with colour</label>
+          <h3>Stamps</h3><div class="opts" id="stamps"></div>
+          <h3>Colour</h3><div class="opts" id="inks"></div>
+          <h3>Thickness</h3><div class="opts" id="sizes"></div>
+        </div>
+        <div id="t-design" hidden>
+          <h3>Colour</h3><div class="opts" id="colors"></div>
+          <h3>Pattern</h3><div class="opts" id="patterns"></div>
+          <h3>Shape</h3><div class="opts" id="frames"></div>
+          <h3>Lettering</h3><div class="opts" id="fonts"></div>
+          <button type="button" class="btn" id="shuffle">Surprise me</button>
+          <h3><label for="link">Song or link (optional)</label></h3>
+          <input class="field" id="link" type="url" maxlength="500" placeholder="https://">
+        </div>
+      </div>
+    </div>
+    <div class="end"><p class="err" id="err" role="alert"></p><button class="btn go" id="send">Put it on the wall</button></div>
+  </form>
+</dialog>
+
+<dialog id="login" aria-labelledby="loginT">
+  <form id="loginForm">
+    <h2 id="loginT">Host sign-in</h2>
+    <label for="email">Email</label><input class="field" id="email" type="email" required autocomplete="username">
+    <label for="pw">Password</label><input class="field" id="pw" type="password" required autocomplete="current-password">
+    <p class="err" id="loginErr" role="alert"></p>
+    <button class="btn go">Sign in</button>
+  </form>
+</dialog>
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
