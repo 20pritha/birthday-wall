@@ -252,7 +252,12 @@ $("wishForm").onsubmit = async e => {
 $("invite").onclick = () => { $("sent").close(); openShare(); }; $("mine").onclick = () => { $("sent").close(); goHome(); };
 
 /* Sharing */
-function shareText() { return S.wall.kind === "self" ? `My birthday's coming up! Leave me a wish. It stays sealed until ${niceDate()}. ${wallLink()}` : `Shh! We're making ${nameOf()} a surprise birthday wall. Add your wish: ${wallLink()}`; }
+function shareText() {
+  const n = nameOf(), secret = S.wall.kind === "surprise" && !S.claimed;
+  if (S.open) return `It's ${n}'s birthday! Add a wish to the wall: ${wallLink()}`;
+  if (secret) return `Shh! We're making ${n} a surprise birthday wall. Add your wish: ${wallLink()}`;
+  return S.owner ? `My birthday's coming up! Leave me a wish. It stays sealed until ${niceDate()}. ${wallLink()}` : `${n}'s birthday is coming up! Leave a wish. It stays sealed until ${niceDate()}. ${wallLink()}`;
+}
 function qrModules() { const q = qrcode(0, "M"); q.addData(wallLink()); q.make(); return q; }
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 async function backdrop(g, p, X, Y) {
@@ -265,7 +270,7 @@ async function story(cv) {
   await Promise.all([document.fonts.load(font), document.fonts.load('800 60px Grandstander'), document.fonts.load('600 40px "Shantell Sans"')]).catch(() => {});
   await backdrop(g, p, X, Y);
   g.textAlign = "center"; const wrap = (...a) => wrapText(g, ...a);
-  const [lines, size] = wrap(titleText(), 124, font, 800), bh = lines.length * size * 1.15 + 190; g.save(); g.translate(X / 2, 210 + bh / 2); g.rotate(-.02); g.shadowColor = "#3a223355"; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = "#fff"; g.fillRect(-460, -bh / 2, 920, bh); g.shadowColor = "transparent"; g.fillStyle = p[2]; lines.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 60 + size * (.85 + i * 1.15))); g.fillStyle = INK; g.font = '600 46px "Shantell Sans"'; g.fillText(W().kind === "self" ? "Leave me a wish!" : "Help us surprise them!", 0, bh / 2 - 46); g.restore();
+  const [lines, size] = wrap(titleText(), 124, font, 800), bh = lines.length * size * 1.15 + 190; g.save(); g.translate(X / 2, 210 + bh / 2); g.rotate(-.02); g.shadowColor = "#3a223355"; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = "#fff"; g.fillRect(-460, -bh / 2, 920, bh); g.shadowColor = "transparent"; g.fillStyle = p[2]; lines.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 60 + size * (.85 + i * 1.15))); g.fillStyle = INK; g.font = '600 46px "Shantell Sans"'; g.fillText(W().kind === "self" || S.claimed ? (S.owner ? "Leave me a wish!" : "Leave a wish!") : "Help us surprise them!", 0, bh / 2 - 46); g.restore();
   const c = myCake(), ci = await loadImg(svgUri(c.w * 3, c.h * 3, c.body, c.box)), top = 250 + bh, room = 1400 - top, s = Math.min(room / c.h, 2.5); g.drawImage(ci, X / 2 - c.w * s / 2, top + (room - c.h * s) / 2, c.w * s, c.h * s);
   g.fillStyle = "#fff"; g.fillRect(150, 1430, 780, 330); const q = qrModules(), n = q.getModuleCount(), m = Math.floor(270 / n); g.fillStyle = INK; for (let r = 0; r < n; r++) for (let d = 0; d < n; d++) if (q.isDark(r, d)) g.fillRect(185 + d * m, 1430 + (330 - n * m) / 2 + r * m, m, m);
   g.textAlign = "left"; g.fillStyle = p[2]; g.font = "800 58px Grandstander"; g.fillText("Scan to add", 490, 1570); g.fillText("your wish", 490, 1636); g.fillStyle = INK; g.font = '600 34px "Shantell Sans"'; g.fillText(`Opens ${niceDate()}`, 490, 1700);
@@ -365,8 +370,8 @@ bind("fQuiz", () => W().quiz.on, v => W().quiz.on = v);
 [0, 1, 2].forEach(i => {
   const fs = mk("fieldset", "", "qset"), input = (id, label, max) => { const e = mk("input", "", "f"); e.id = id; e.maxLength = max; e.setAttribute("aria-label", label); return e; };
   fs.append(mk("legend", `Question ${i + 1}`), input(`q${i}`, `Question ${i + 1}`, 80));
-  [0, 1, 2].forEach(j => { const row = mk("div", "", "qrow"), rad = mk("input"); rad.type = "radio"; rad.name = `right${i}`; rad.setAttribute("aria-label", `Answer ${j + 1} is right`); rad.onchange = () => { W().quiz.qs[i].r = j; change(); }; syncs.push(() => rad.checked = W().quiz.qs[i].r === j); row.append(rad, input(`q${i}a${j}`, `Question ${i + 1}, answer ${j + 1}`, 40)); fs.append(row); });
-  $("quizEdit").append(fs); bind(`q${i}`, () => W().quiz.qs[i].q, v => W().quiz.qs[i].q = v); [0, 1, 2].forEach(j => bind(`q${i}a${j}`, () => W().quiz.qs[i].a[j], v => W().quiz.qs[i].a[j] = v));
+  [0, 1, 2].forEach(j => { const row = mk("div", "", "qrow"), rad = mk("input"); rad.type = "radio"; rad.name = `right${i}`; rad.setAttribute("aria-label", `Answer ${j + 1} is right`); rad.onchange = () => { W().quiz.qs[i].r = j; change(); }; syncs.push(() => rad.checked = W().quiz.qs[i]?.r === j); row.append(rad, input(`q${i}a${j}`, `Question ${i + 1}, answer ${j + 1}`, 40)); fs.append(row); });
+  $("quizEdit").append(fs); bind(`q${i}`, () => W().quiz.qs[i]?.q ?? "", v => W().quiz.qs[i].q = v); [0, 1, 2].forEach(j => bind(`q${i}a${j}`, () => W().quiz.qs[i]?.a[j] ?? "", v => W().quiz.qs[i].a[j] = v));
 });
 function playQuiz() {
   const qs = S.wall.quiz.qs, body = $("quizBody"), picks = []; let name = D.n.trim(); $("quizT").textContent = `How well do you know ${nameOf()}?`;
