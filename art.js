@@ -157,8 +157,8 @@ const HEADWEAR = { hat: "Party hat", crown: "Crown", beanie: "Beanie", cap: "Cap
 const EYEWEAR = { glasses: "Glasses", square: "Square glasses", shades: "Sunglasses", heartshades: "Heart glasses" };
 const EXTRAS = { ...HEADWEAR, ...EYEWEAR, studs: "Studs", hoops: "Hoops", pearls: "Pearls", chain: "Heart necklace", muffler: "Neck scarf", bowtie: "Bow tie", lashes: "Lashes", freckles: "Freckles", bindi: "Bindi", aid: "Hearing aid", chair: "Wheelchair" };
 const HAIRLENGTHS = { Short: ["short", "side", "quiff", "buzz", "fade", "slick", "shortcurls", "none"], Medium: ["bob", "wavybob", "curly", "afro", "puffs", "bun", "manbun", "spacebuns"], Long: ["long", "wavy", "longcurls", "braids", "locs", "ponytail", "pigtails"] };
-const BROWS = { thin: ["Thin", 2.4], medium: ["Medium", 3.6], thick: ["Thick", 5] };
-const BLUSH = { none: ["No blush", 0], light: ["Light", .35], rosy: ["Rosy", .62] };
+const BROWS = { thin: ["Thin", 2], medium: ["Medium", 3], thick: ["Thick", 4.5] };
+const BLUSH = { none: ["No blush", 0], light: ["Light", .42], rosy: ["Rosy", .62] };
 const BEARDS = { none: "None", stubble: "Stubble", moustache: "Moustache", goatee: "Goatee", beard: "Beard" };
 const LIPS = { none: ["None"], pink: ["Pink", "#ec6a92"], red: ["Red", "#d3203f"], berry: ["Berry", "#9c2457"], coral: ["Coral", "#f2745c"], nude: ["Nude", "#b5695c"] };
 const FULLHATS = ["hat", "crown", "beanie", "cap", "sunhat"];
@@ -294,7 +294,7 @@ function personSvg(p, accent, label) {
   let s = "";
   if (has("chair")) s += `<rect x="26" y="112" width="108" height="88" rx="12" fill="#5b5f7a"/>` + line("M28 122H12M132 122H148", "#3a3a52", 7);
   if (hair[1]) s += hair[1](hc, accent);
-  s += path("M67.5 100h25v27h-25z", sk) + clothesSvg(p, sk, accent) + path("M67.5 111.5Q80 121 92.5 111.5V117Q80 128 67.5 117Z", warm);
+  s += path("M70 100h20v26H70z", sk) + clothesSvg(p, sk, accent) + path("M70 112Q80 120 90 112V117Q80 127 70 117Z", warm);
   // Round the neck
   if (has("pearls")) s += [[63, 124], [67, 131], [73, 136], [80, 138], [87, 136], [93, 131], [97, 124]].map(([x, y]) => circ(x, y, 3.4, "#d9cdd6") + circ(x - .3, y - .3, 2.9, "#fffaf2")).join("");
   if (has("chain")) s += line("M65 122Q80 156 95 122", "#e0a526", 2) + `<g transform="translate(74 136) scale(.12)">${PIC.hearts[1]("#e2405c")}</g>`;
@@ -303,15 +303,15 @@ function personSvg(p, accent, label) {
   if (has("chair")) for (const x of [21, 139]) s += `<circle cx="${x}" cy="181" r="17" fill="none" stroke="${INK}" stroke-width="6"/>` + circ(x, 181, 4, accent);
   if (has("headphones")) s += line("M44 78C40 24 120 24 116 78", INK, 7);
   // Head and face: the same shapes on every skin tone
-  s += flip(circ(46, 80, 7, sk) + line("M44 78Q48 80 45 84", warm, 1.8)) + path("M46 77C46 29 114 29 114 77C114 92 109.5 103 100 110Q90.5 116.5 80 116.5Q69.5 116.5 60 110C50.5 103 46 92 46 77Z", sk);
+  s += flip(circ(46, 80, 7, sk) + line("M44 78Q48 80 45 84", warm, 1.8)) + oval(80, 78, 34, 37, sk);
   if (beard === "stubble") s += `<g opacity=".3" transform="translate(5.6 4.9) scale(.93)">${path(BEARD, hc)}</g>`;
   if (beard === "goatee") s += path("M69 108Q80 113 91 108Q92 120 80 121Q68 120 69 108Z", hc);
   if (beard === "beard") s += path(BEARD, hc);
   if (p.blush !== "none") s += flip(oval(57.5, 89, 5.5, 4, "#ff5f7d", `opacity="${BLUSH[p.blush][1]}"`));
   const iris = EYES[p.eyes][1];
-  const mood = p.face, closed = d => line(d, dark, 3), shut = { laugh: "M59 79Q66 70 73 79", sleepy: "M59 76Q66 83 73 76" }[mood], openEye = x => mood === "hearts" ? `<g transform="translate(${x - 9} 68) scale(.18)">${PIC.hearts[1]("#e8264f")}</g>` : oval(x, 77, 7, 7.1, "#ffffff", `stroke="${dark}" stroke-width="1.2" stroke-opacity=".35"`) + circ(x, 77.5, 5, iris) + circ(x, 77.5, 2.7, "#1c0d10") + circ(x + 1.8, 75.3, 1.6, "#ffffff"), lid = line("M59 74.5Q65.5 67.5 73 74", dark, 2.5) + (has("lashes") ? line("M59.5 74L55.5 71M62 71.3L59.5 67.3", dark, 2) : "");
+  const mood = p.face, closed = d => line(d, dark, 3), shut = { laugh: "M59 79Q66 70 73 79", sleepy: "M59 76Q66 83 73 76" }[mood], openEye = x => mood === "hearts" ? `<g transform="translate(${x - 9} 68) scale(.18)">${PIC.hearts[1]("#e8264f")}</g>` : oval(x, 77, 7, 7.5, "#ffffff", `stroke="${dark}" stroke-width="1.2" stroke-opacity=".35"`) + circ(x, 77.5, 5, iris) + circ(x, 77.5, 2.7, "#1c0d10") + circ(x + 1.8, 75.3, 1.6, "#ffffff"), lid = line("M59 74.5Q65.5 67.5 73 74", dark, 2.5) + (has("lashes") ? line("M59.5 74L55.5 71M62 71.3L59.5 67.3", dark, 2) : "");
   s += shut ? flip(closed(shut)) : openEye(66) + (mood === "wink" ? closed("M87 79Q94 70 101 79") : openEye(94)) + (mood === "hearts" ? "" : mood === "wink" ? lid : flip(lid));
-  s += flip(`<g transform="translate(0 ${mood === "wow" ? -3 : 0})">` + line("M57.5 64.8Q65 60.2 72.5 63.8", mix(mix(hc, dark, .35), sk, .12), BROWS[p.brows][1]) + "</g>");
+  s += flip(`<g transform="translate(0 ${mood === "wow" ? -3 : 0})">` + line("M58 64.5Q65 60 72 63.5", mix(mix(hc, dark, .35), sk, .12), BROWS[p.brows][1]) + "</g>");
   s += line("M78 87Q81 90 84 86.5", warm, 2.4) + (mood === "wow" ? oval(80, 100, 5, 6.5, "#7d2338", rim) + oval(80, 103.5, 3, 2, "#f0788c")
     : mood === "sleepy" ? oval(80, 99, 3.5, 3, "#7d2338", rim) + line("M117 40h9l-9 10h9M130 22h7l-7 8h7", "#ffffff", 3)
     : path(mood === "laugh" ? "M66 93Q80 98 94 93Q92 110 80 110Q68 110 66 93Z" : "M69 95Q80 99 91 95Q89 107 80 107Q71 107 69 95Z", "#7d2338", rim) + path("M71.5 96.3Q80 99 88.5 96.3L87.5 99.8Q80 102 72.5 99.8Z", "#ffffff") + (mood === "cheeky" ? path("M75 102Q80 100 86 102V108Q85 113 80.5 113Q76 113 75 108Z", "#f0788c") + line("M80.5 103V108", "#d0556d", 1.5) : oval(80, mood === "laugh" ? 106.5 : 104.8, 4, 1.8, "#f0788c")));

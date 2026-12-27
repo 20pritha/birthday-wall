@@ -17,7 +17,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 const soon = () => { const d = new Date(); d.setDate(d.getDate() + 12); return iso(d); };
 const own = (o, k, d) => typeof k === "string" && Object.hasOwn(o, k) ? k : d, str = (v, n) => typeof v === "string" ? v.slice(0, n) : "", num = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 const hue = (v, d) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: false, qs: [0, 1, 2].map(() => ({ q: "", a: ["", "", ""], r: 0 })) });
-const newChar = o => ({ skin: 2, eyes: "brown", hair: "short", hairColor: 0, face: "happy", brows: "medium", beard: "none", blush: "none", lips: "none", outfit: "#ffc933", clothes: "tee", hold: "none", extras: [], ...o });
+const newChar = o => ({ skin: 2, eyes: "brown", hair: "short", hairColor: 0, face: "happy", brows: "medium", beard: "none", blush: "light", lips: "none", outfit: "#ffc933", clothes: "tee", hold: "none", extras: [], ...o });
 const newPet = () => ({ pet: "none", coat: "white", marks: "plain", ears: "floppy", collar: "#e2405c", fin: "orange", petName: "" });
 const blankWall = kind => ({ kind, name: "", date: soon(), age: "", showAge: true, title: TITLES[0], font: "round", theme: "berry", mood: "sweet",
   look: { color: "berry", pattern: "hearts", mode: "soft", size: 1, hang: "flags" }, cake: { flavour: "strawberry", icing: "cream", topping: "berries", tiers: 1, sprinkles: true },
