@@ -5,14 +5,16 @@
 <meta property="og:title" content="A birthday wall is waiting for your wish"><meta property="og:description" content="Leave a note, a doodle or a memory. It stays sealed until the day.">
 <title>Birthday Wall</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎂</text></svg>">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Shantell+Sans:wght@400;600&family=Reenie+Beanie&family=Pacifico&family=Shrikhand&family=Pixelify+Sans:wght@600&family=Chango&family=Bagel+Fat+One&family=Permanent+Marker&family=Kaushan+Script&family=Bangers&family=DM+Serif+Display&family=Special+Elite&family=Rye&family=Chicle&display=swap">
-<link rel="stylesheet" href="style.css?v=33db9e7c"></head><body>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Shantell+Sans:wght@400;600&family=Reenie+Beanie&family=Pacifico&family=Shrikhand&family=Pixelify+Sans:wght@600&family=Chango&family=Bagel+Fat+One&family=Permanent+Marker&family=Kaushan+Script&family=Bangers&family=DM+Serif+Display&family=Special+Elite&family=Rye&family=Chicle&display=swap">
+<link rel="stylesheet" href="style.css?v=e47e8650"></head><body>
 <nav class="top" aria-label="Main"><a href="./" id="home">Birthday Wall</a><div><button id="navWalls" hidden>My walls</button><button id="navAccount">Sign in</button></div></nav>
 <div id="page">
   <svg id="flags" viewBox="0 0 1400 90" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
+  <noscript><p class="startcard paper">Birthday Wall needs JavaScript. Turn it on, then refresh.</p></noscript>
+  <section id="loading"><div class="startcard paper"><p role="status">Getting the wall ready…</p></div></section>
   <section id="start" hidden><div class="startcard paper"><i class="tape"></i><h1>A wall full of birthday wishes</h1><p>Send one link. Friends leave notes, doodles and memories. Everything stays sealed until the big day.</p><div class="row mid"><button class="btn" id="goSelf">It's my birthday</button><button class="btn alt" id="goSurprise">Surprise a friend</button></div></div><div id="mineBox" class="paper" hidden><h2>My walls</h2><ul id="mineList"></ul></div></section>
   <section id="gone" hidden><div class="startcard paper"><i class="tape"></i><h1 id="goneT"></h1><p id="goneP"></p><button class="btn" id="goneB"></button></div></section>
-  <section id="wallpage">
+  <section id="wallpage" hidden>
     <div class="hero">
       <div class="who"><div id="person"></div><div id="facts"></div><button class="edit" data-edit="me">Edit character</button></div>
       <div class="label paper"><i class="tape"></i><h1 id="title"></h1><p id="sub"></p><button class="edit" data-edit="title">Edit title</button></div>
@@ -27,10 +29,10 @@
 <p id="toast" role="status"></p>
 
 <aside id="panel" class="paper" hidden aria-label="Set up your wall">
-  <div class="between"><h2 id="panelT"></h2><button class="soft" id="panelX">Close</button></div>
+  <div class="between"><h2 id="panelT" tabindex="-1"></h2><button class="soft" id="panelX">Close</button></div>
   <ol id="dots" aria-hidden="true"><li></li><li></li><li></li></ol>
   <div id="step1">
-    <div class="pill" id="kind"></div><p class="hint" id="dateHint"></p>
+    <div class="pill" id="kind" aria-label="Who is it for?"></div><p class="hint" id="dateHint"></p>
     <label for="fName" id="lName"></label><input class="f" id="fName" maxlength="30" autocomplete="off">
     <label for="fDate" id="lDate">Next birthday</label><input class="f" id="fDate" type="date">
     <label for="fAge">Turning (optional)</label><input class="f" id="fAge" type="number" min="1" max="120" inputmode="numeric">
@@ -39,11 +41,11 @@
   </div>
   <div id="step2" hidden>
     <h3>Start with a theme</h3><div class="themes" id="themes"></div>
-    <div class="tabs" id="tabs"></div>
+    <div class="tabs" id="tabs" aria-label="What to change"></div>
     <div data-tab="wall"><h3>Colour</h3><div class="sw" id="cols"></div><h3>Background</h3><div class="pats" id="pats"></div><h3>Picture colours</h3><div class="pill" id="modes"></div><h3>Picture size</h3><div class="pill" id="sizes"></div><h3>Hang across the top</h3><div class="pill" id="hang"></div></div>
     <div data-tab="cake"><h3>Flavour</h3><div class="pill" id="flavour"></div><h3>Icing</h3><div class="pill" id="icing"></div><h3>Topping</h3><div class="pill" id="topping"></div><h3>Layers to start with</h3><div class="pill" id="tiers"></div><p class="hint" id="tierHint"></p><label class="check"><input type="checkbox" id="fSprinkles"> Sprinkles</label></div>
     <div data-tab="me"><button type="button" class="btn wide" id="surprise">Surprise me</button><p class="hint">Mixes a new look. Your skin tone and personal details stay.</p><div id="meEdit"></div>
-      <h3>Pets</h3><div class="pill" id="petSlot"></div><div class="pill" id="pet" style="margin-top:.6rem"></div><div id="petBox"><div id="coatBox"><h3>Fur</h3><div class="sw" id="coat"></div></div><div id="finBox"><h3>Colour</h3><div class="sw" id="fin"></div></div><div id="markBox"><h3>Markings</h3><div class="pill" id="marks"></div><h3>Collar</h3><div class="pill" id="collar"></div></div><div id="earBox"><h3>Ears</h3><div class="pill" id="ears"></div></div><h3><label for="fPetName">Pet's name</label></h3><input class="f" id="fPetName" maxlength="20"></div>
+      <h3>Pets</h3><div class="pill" id="petSlot"></div><div class="pill" id="pet" aria-label="Kind of pet" style="margin-top:.6rem"></div><div id="petBox"><div id="coatBox"><h3>Fur</h3><div class="sw" id="coat"></div></div><div id="finBox"><h3>Colour</h3><div class="sw" id="fin"></div></div><div id="markBox"><h3>Markings</h3><div class="pill" id="marks"></div><h3>Collar</h3><div class="pill" id="collar"></div></div><div id="earBox"><h3>Ears</h3><div class="pill" id="ears"></div></div><h3><label for="fPetName">Pet's name</label></h3><input class="f" id="fPetName" maxlength="20"></div>
       <h3><label for="fNick">Nickname</label></h3><input class="f" id="fNick" maxlength="24"><h3>Things they should know</h3><div id="factList"></div><button type="button" class="soft" id="addFact">Add another</button><label class="check"><input type="checkbox" id="fSign"> Show star sign</label></div>
     <div data-tab="mood"><h3>How should the wishes sound?</h3><p>The mood sets the wording friends see when they write a wish. Your colours and cake stay the same.</p><div class="moods" id="mood"></div></div>
     <div data-tab="quiz"><label class="check"><input type="checkbox" id="fQuiz"> <span>Add a quiz about <span id="quizWho"></span> (optional)</span></label><div id="quizBox"><p>Write one to three questions. Pick the dot beside each right answer.</p><div id="quizEdit"></div><p class="hint" id="quizHint"></p></div></div>
@@ -55,9 +57,9 @@
 
 <dialog id="wish" class="paper" aria-labelledby="wishT"><form id="wishForm" novalidate>
   <div class="between"><h2 id="wishT">Leave a wish</h2><button type="button" class="soft" data-close>Close</button></div>
-  <div class="tabs" id="wKind"></div>
+  <div class="tabs" id="wKind" aria-label="Kind of wish"></div>
   <div class="wishgrid"><div><div id="preview"></div></div><div>
-    <div id="wDraw" hidden><canvas id="pad" width="640" height="440" role="img" aria-label="Drawing area. Prefer not to draw? Use the Drop a stamp for me button."></canvas><div class="sw" id="wPens"></div><div class="pill" id="wTools"></div><div class="pill"><button type="button" id="wUndo">Undo</button><button type="button" id="wDrop">Drop a stamp for me</button></div></div>
+    <div id="wDraw" hidden><canvas id="pad" width="640" height="440" role="img" aria-label="Drawing area. Prefer not to draw? Use the Drop a stamp for me button."></canvas><div class="sw" id="wPens" aria-label="Pen colour"></div><div class="pill" id="wTools" aria-label="Pen or stamp"></div><div class="pill"><button type="button" id="wUndo">Undo</button><button type="button" id="wDrop">Drop a stamp for me</button></div></div>
     <div id="wSongBox" hidden><label for="wSong">Song name</label><input class="f" id="wSong" maxlength="80"><label for="wLink">Link (optional)</label><input class="f" id="wLink" type="url" placeholder="https://"></div>
     <div id="wWhenBox" hidden><label for="wWhen">When was it?</label><input class="f" id="wWhen" maxlength="40" placeholder="Summer 2019"></div>
     <label for="wMsg" id="wMsgL">Your wish</label><textarea class="f" id="wMsg" rows="3" maxlength="300"></textarea>
@@ -75,7 +77,7 @@
 <dialog id="sent" class="paper" aria-labelledby="sentT"><h2 id="sentT">Sealed!</h2><p id="sentP"></p><div class="stack"><button class="btn" id="invite">Invite another friend</button><button class="btn alt" id="mine">Make my own birthday wall</button><button class="soft" data-close>Back to the wall</button></div></dialog>
 <dialog id="share" class="paper" aria-labelledby="shareT"><div class="between"><h2 id="shareT">Share the wall</h2><button class="soft" data-close>Close</button></div><div class="sharebox"></div></dialog>
 <dialog id="keep" class="paper" aria-labelledby="keepT"><div class="between"><h2 id="keepT">Keep it forever</h2><button class="soft" data-close>Close</button></div><p>Your print window opens. Choose "Save as PDF" there, or print it.</p><div class="stack"><button class="btn" id="printPub">Wishes on the wall</button><button class="btn alt" id="printAll">Everything, private ones too</button></div></dialog>
-<dialog id="award" class="paper" aria-labelledby="awardT"><div class="between"><h2 id="awardT">Give an award</h2><button class="soft" data-close>Close</button></div><p id="awardP"></p><div class="pill" id="awards"></div><label for="awardOwn" style="margin-top:1rem">Or invent one</label><input class="f" id="awardOwn" maxlength="26" placeholder="Worst singer, best friend"><div class="row end"><button class="soft" id="awardNone">No award</button><button class="btn" id="awardOk">Pin it on</button></div></dialog>
+<dialog id="award" class="paper" aria-labelledby="awardT"><div class="between"><h2 id="awardT">Give an award</h2><button class="soft" data-close>Close</button></div><p id="awardP"></p><div class="pill" id="awards" aria-label="Awards"></div><label for="awardOwn" style="margin-top:1rem">Or invent one</label><input class="f" id="awardOwn" maxlength="26" placeholder="Worst singer, best friend"><div class="row end"><button class="soft" id="awardNone">No award</button><button class="btn" id="awardOk">Pin it on</button></div></dialog>
 <dialog id="cardDlg" class="paper" aria-labelledby="cardT"><div class="between"><h2 id="cardT"></h2><button class="soft" data-close>Close</button></div><div id="cardMsg"><label for="thanks">Your message</label><textarea class="f" id="thanks" rows="2" maxlength="120"></textarea></div><canvas id="cardCv" role="img"></canvas><div class="between" id="slideNav"><button class="soft" id="slideBack">Back</button><span id="slideN" role="status"></span><button class="soft" id="slideNext">Next</button></div><button class="btn wide" id="cardShare">Share image</button></dialog>
 <dialog id="quiz" class="paper" aria-labelledby="quizT"><div class="between"><h2 id="quizT"></h2><button class="soft" data-close>Close</button></div><div id="quizBody"></div></dialog>
 <dialog id="opener" aria-label="Open your wishes"><div class="between"><span id="count"></span><button class="soft" data-close>Finish later</button></div><div id="stage"></div></dialog>
@@ -87,4 +89,4 @@
 <dialog id="reportDlg" class="paper" aria-labelledby="repT"><form id="reportForm"><h2 id="repT">Report this wall</h2><label for="repW" style="margin-top:1rem">What's wrong?</label><textarea class="f" id="repW" rows="3" maxlength="500" required></textarea><div class="row end"><button type="button" class="soft" data-close>Cancel</button><button class="btn">Send report</button></div></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
-<script src="config.js?v=e43b8d48"></script><script src="art.js?v=091f4db3"></script><script src="app.js?v=bb71d9f1"></script></body></html>
+<script src="config.js?v=e43b8d48"></script><script src="art.js?v=13768899"></script><script src="app.js?v=9867fb56"></script></body></html>

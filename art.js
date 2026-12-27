@@ -346,6 +346,6 @@ const replays = new WeakMap();
 function replay(cv, steps) {
   cancelAnimationFrame(replays.get(cv));
   const g = cv.getContext("2d"), cost = steps.map(s => s.p ? 90 + s.p.length * 7 : 260), total = cost.reduce((a, b) => a + b, 0), speed = Math.max(1, total / 4500); let start;
-  const tick = now => { start ??= now; let left = (now - start) * speed; g.clearRect(0, 0, 640, 440); for (let i = 0; i < steps.length && left > 0; i++) { drawStep(g, steps[i], Math.min(1, left / cost[i])); left -= cost[i]; } if ((now - start) * speed < total) replays.set(cv, requestAnimationFrame(tick)); else paintDoodle(cv, steps); };
+  const tick = now => { if (!cv.isConnected) return; start ??= now; let left = (now - start) * speed; g.clearRect(0, 0, 640, 440); for (let i = 0; i < steps.length && left > 0; i++) { drawStep(g, steps[i], Math.min(1, left / cost[i])); left -= cost[i]; } if ((now - start) * speed < total) replays.set(cv, requestAnimationFrame(tick)); else paintDoodle(cv, steps); };
   replays.set(cv, requestAnimationFrame(tick));
 }

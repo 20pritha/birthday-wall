@@ -186,6 +186,9 @@ declare w public.walls; v_id uuid; v_kind text := p->>'kind';
 begin
   select * into w from public.walls where slug = p_slug;
   if not found then raise exception 'no_wall'; end if;
+  -- A retry after a dropped connection sends the same token. Return the wish that already arrived.
+  select id into v_id from public.wishes where wall_id = w.id and token_hash = private.hash(p_token::text);
+  if found then return v_id; end if;
   if (select count(*) from public.wishes where wall_id = w.id) >= 500 then raise exception 'wall_full'; end if;
   if (select count(*) from public.wishes where wall_id = w.id and created_at > now() - interval '1 minute') >= 20 then raise exception 'slow_down'; end if;
   if v_kind is null or v_kind not in ('note', 'doodle', 'song', 'memory', 'coupon') then raise exception 'bad_wish'; end if;

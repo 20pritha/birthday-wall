@@ -16,7 +16,7 @@ const IDEAS = { note: ["The first thing I noticed about you was…", "This year,
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const soon = () => { const d = new Date(); d.setDate(d.getDate() + 12); return iso(d); };
 const own = (o, k, d) => typeof k === "string" && Object.hasOwn(o, k) ? k : d, str = (v, n) => typeof v === "string" ? v.slice(0, n) : "", num = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
-const hue = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: false, qs: [0, 1, 2].map(() => ({ q: "", a: ["", "", ""], r: 0 })) });
+const hue = (v, d) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: false, qs: [0, 1, 2].map(() => ({ q: "", a: ["", "", ""], r: 0 })) });
 const newChar = o => ({ skin: 2, eyes: "brown", hair: "short", hairColor: 0, face: "happy", outfit: "#ffc933", clothes: "tee", hold: "none", extras: [], ...o });
 const newPet = () => ({ pet: "none", coat: "white", marks: "plain", ears: "floppy", collar: "#e2405c", fin: "orange", petName: "" });
 const blankWall = kind => ({ kind, name: "", date: soon(), age: "", showAge: true, title: TITLES[0], font: "round", theme: "berry", mood: "sweet",
@@ -45,11 +45,13 @@ const cleanWish = w => emptyWish({ mini: cleanMini(w.mini), id: w.id, n: str(w.n
   stickers: (Array.isArray(w.stickers) ? w.stickers : []).filter(k => own(PIC, k, "")).slice(0, 3), art: cleanArt(w.art), song: str(w.song, 80), link: str(w.link, 500), when: str(w.when, 40), opened: w.opened === true, pub: w.pub === true, award: str(w.award, 26), h: num(w.h, 0, 1e6, 0), me: hearts.includes(w.id) });
 
 /* ---------- Server ---------- */
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-const sb = supabase.createClient(SITE.url, SITE.key);
-const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
-const WHY = { sign_in: "Sign in first.", too_many_walls: "You've reached 20 walls. Delete one to make another.", bad_date: "Pick a birthday within the next year.", date_locked: "The date is locked once wishes arrive, so nobody can peek early.", wall_full: "This wall is full.", slow_down: "Lots of wishes are arriving at once. Try again in a minute.", no_wall: "This wall no longer exists.", quiz_changed: "The quiz just changed. Refresh and try again.", bad_link: "This birthday link no longer works.", own_wall: "You made this wall. The link is for the birthday person." };
-const why = e => { console.error(e); return WHY[e?.message] || "That didn't work. Check your connection and try again."; };
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked or full: carry on without it */ } }, forget = k => { try { localStorage.removeItem(k); } catch { /* storage blocked */ } };
+if (!window.supabase) { $("loading").querySelector("p").textContent = "Part of this page didn't load. Check your connection or content blocker, then refresh."; throw new Error("supabase-js did not load"); }
+// keepalive lets the last save finish when the tab is being closed
+const sb = supabase.createClient(SITE.url, SITE.key, { global: { fetch: (url, o) => fetch(url, document.hidden ? { ...o, keepalive: true } : o) } });
+const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args).abortSignal(AbortSignal.timeout(20000)); if (error) throw error; return data; };
+const WHY = { sign_in: "Sign in first.", too_many_walls: "You've reached 20 walls. Delete one to make another.", bad_date: "Pick a birthday within the next year.", date_locked: "The date is locked once wishes arrive, so nobody can peek early.", wall_full: "This wall is full.", slow_down: "Lots of wishes are arriving at once. Try again in a minute.", no_wall: "This wall no longer exists.", quiz_changed: "The quiz just changed. Refresh and try again.", bad_link: "This birthday link no longer works.", own_wall: "You made this wall. The link is for the birthday person.", not_yours: "This isn't yours to change. You may need to sign in again." };
+const why = e => { console.error(e); return WHY[e?.message] || (e?.code === "42501" && WHY.not_yours) || "That didn't work. Check your connection and try again."; };
 let device = read("wall-device", null); if (!device) save("wall-device", device = crypto.randomUUID());
 const hearts = read("wall-hearts", []), tokens = read("wall-tokens", {});
 let user = null, busy = 0;
@@ -57,13 +59,20 @@ let S = { slug: "", wall: blankWall("self"), wishes: [], scores: [], treats: [],
 let screen = "start", step = 1, tab = "wall", printing = false;
 const toServer = w => { const { kind, name, date, age, quiz, ...design } = w; return { kind, name: name.trim(), date, age: age ? +age : null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, quiz, design }; };
 let saveTimer = null;
-async function saveNow() {
-  clearTimeout(saveTimer); saveTimer = null; if (!S.slug || !S.owner || !S.wall.name.trim() || !S.wall.date) return; busy++;
-  try { await rpc("update_wall", { p_slug: S.slug, p: toServer(S.wall) }); } catch (e) { toast(why(e)); } finally { busy--; }
+let saving = Promise.resolve();
+const dateOk = () => S.slug && S.wall.date === S.saved?.date || S.wall.date >= iso(new Date()) && S.wall.date <= $("fDate").max;
+function saveNow() { // one save at a time, so an older one can never land last
+  clearTimeout(saveTimer); saveTimer = null; if (!S.slug || !S.owner || !S.wall.name.trim() || !dateOk()) return;
+  const slug = S.slug, args = { p_slug: slug, p: toServer(S.wall) }; S.saved = { name: S.wall.name, date: S.wall.date }; busy++;
+  saving = saving.then(() => rpc("update_wall", args)).catch(e => {
+    const offline = !e?.code && !WHY[e?.message], text = why(e);
+    if (offline && S.slug === slug) { toast("Not saved yet. Trying again in a moment."); saveTimer ??= setTimeout(saveNow, 8000); } else toast(text);
+  }).finally(() => busy--);
 }
 addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) saveNow(); });
 const persist = () => { if (!document.body.classList.contains("setup")) return; if (S.slug) { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 800); } else save(DRAFT, S.wall); };
-let tt; const toast = t => { $("toast").textContent = t; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 3200); };
+// An open dialog covers the page, so the message has to sit inside it
+let tt; const toast = t => { ([...document.querySelectorAll("dialog[open]")].at(-1) || document.body).append($("toast")); $("toast").textContent = t; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 3200); };
 const nameOf = () => S.wall.name.trim() || "you";
 const titleText = () => S.wall.title.replaceAll("{name}", S.wall.name.trim() || "…");
 const dateOf = () => { const [y, m, d] = (S.wall.date || soon()).split("-").map(Number); return new Date(y, m - 1, d); };
@@ -71,12 +80,14 @@ const niceDate = (plus = 0) => { const d = dateOf(); d.setFullYear(d.getFullYear
 const slug = () => S.slug || "party", wallLink = () => `${HOME}?w=${S.slug}`;
 function daysLeft() { const n = new Date(); return Math.max(0, Math.round((dateOf() - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5)); }
 function starSign() { const d = dateOf(), k = (d.getMonth() + 1) * 100 + d.getDate(); return ([[119, "Capricorn"], [218, "Aquarius"], [320, "Pisces"], [419, "Aries"], [520, "Taurus"], [620, "Gemini"], [722, "Cancer"], [822, "Leo"], [922, "Virgo"], [1022, "Libra"], [1121, "Scorpio"], [1221, "Sagittarius"]].find(([m]) => k <= m) || [0, "Capricorn"])[1]; }
-function confetti(n = 80) { n *= { calm: 0, party: 2 }[S.wall.mood] ?? 1; const [, , a, b, c] = palette(S.wall.look); for (let i = 0; i < n; i++) { const e = mk("i", "", "bit"); e.style.cssText = `left:${Math.random() * 100}vw;background:${[a, b, c, "#fff"][i % 4]};animation-delay:${Math.random() * .7}s;--x:${Math.random() * 160 - 80}px`; e.onanimationend = () => e.remove(); (document.querySelector("dialog[open]") || document.body).append(e); } }
+const still = matchMedia("(prefers-reduced-motion:reduce)");
+function confetti(n = 80) { if (still.matches) return; n *= { calm: 0, party: 2 }[S.wall.mood] ?? 1; const [, , a, b, c] = palette(S.wall.look); for (let i = 0; i < n; i++) { const e = mk("i", "", "bit"); e.style.cssText = `left:${Math.random() * 100}vw;background:${[a, b, c, "#fff"][i % 4]};animation-delay:${Math.random() * .7}s;--x:${Math.random() * 160 - 80}px`; setTimeout(() => e.remove(), 3600); (document.querySelector("dialog[open]") || document.body).append(e); } }
 
 /* Buttons that act as a choice. Built once, then only their pressed state changes. */
 const syncs = [];
 function group(id, items, get, set, draw, after = change) {
-  const bs = items.map(([v, label]) => { const b = mk("button", draw ? "" : label); b.type = "button"; if (draw) { draw(b, v, label); if (!b.textContent) { b.setAttribute("aria-label", label); b.title = label; } } b.onclick = () => { set(v); after(); }; $(id).append(b); return [b, v]; });
+  const box = $(id), head = box.previousElementSibling; box.setAttribute("role", "group"); if (!box.hasAttribute("aria-label") && head?.tagName === "H3") box.setAttribute("aria-label", head.textContent);
+  const bs = items.map(([v, label]) => { const b = mk("button", draw ? "" : label); b.type = "button"; if (draw) { draw(b, v, label); if (!b.textContent) { b.setAttribute("aria-label", label); b.title = label; } } b.onclick = () => { set(v); after(); }; box.append(b); return [b, v]; });
   const f = () => bs.forEach(([b, v]) => b.setAttribute("aria-pressed", [].concat(get()).includes(v))); syncs.push(f); return bs;
 }
 const named = o => Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]);
@@ -99,7 +110,7 @@ function noteEl(w, opts = {}) {
   const by = mk("div", "", "by"); if (w.mini) by.append(miniEl(w)); by.append(mk("b", w.n || "Your name"));
   if (opts.heart) { const h = mk("button", "", "heart"), show = () => { h.textContent = "♥ " + w.h; h.setAttribute("aria-pressed", !!w.me); h.setAttribute("aria-label", `Love this, ${w.h}`); }; show();
     const flip = () => { w.me = !w.me; w.h += w.me ? 1 : -1; const i = hearts.indexOf(w.id); if (w.me) hearts.push(w.id); else if (i >= 0) hearts.splice(i, 1); save("wall-hearts", hearts); show(); };
-    h.onclick = async () => { flip(); h.disabled = true; try { await rpc("heart", { p_id: w.id, p_device: device, p_on: w.me }); } catch (e) { flip(); toast(why(e)); } h.disabled = false; }; by.append(h); }
+    h.onclick = async () => { flip(); h.disabled = true; busy++; try { await rpc("heart", { p_id: w.id, p_device: device, p_on: w.me }); } catch (e) { flip(); toast(why(e)); } finally { busy--; h.disabled = false; } }; by.append(h); }
   sheet.append(by);
   if (opts.manage) { if (!w.pub) n.classList.add("priv"); const v = mk("button", w.pub ? "On the wall. Make private" : "Private. Put on the wall", "vis"); v.onclick = () => setWish(w, { pub: !w.pub }); sheet.append(v); if (isDay()) { const a = mk("button", w.award ? "Change award" : "Give an award", "vis"); a.style.cssText = "background:#ffe27d;color:var(--ink)"; a.onclick = () => openAward(w); sheet.append(a); } const x = mk("button", "Delete this wish", "minor"); x.onclick = () => removeWish(w); sheet.append(x); }
   else if (opts.heart && w.award) { const a = mk("button", "Share this award", "vis"); a.onclick = () => shareAward(w); sheet.append(a); }
@@ -107,8 +118,8 @@ function noteEl(w, opts = {}) {
   const [, , a, b, c] = palette(S.wall.look); w.stickers.slice(0, 3).forEach((k, i) => { const s = mk("span", "", "stk s" + i); s.innerHTML = svg(PIC[k][1]([a, c, b][i], "#ffd35c", "#fff", "#fff")); n.append(s); });
   return n;
 }
-async function setWish(w, to) { const old = { opened: w.opened, pub: w.pub, award: w.award }; Object.assign(w, to); wallView(); busy++; try { await rpc("set_wish", { p_id: w.id, p_opened: w.opened, p_pub: w.pub, p_award: w.award || null }); return true; } catch (e) { Object.assign(w, old); wallView(); toast(why(e)); return false; } finally { busy--; } }
-function removeWish(w) { const mine = !S.owner; ask(mine ? "Take back your wish?" : "Delete this wish?", mine ? "It disappears from the wall for good." : `${w.n}'s wish will be gone for good.`, mine ? "Take it back" : "Delete it", async () => { await rpc("delete_wish", { p_id: w.id, p_token: tokens[w.id] ?? null }); delete tokens[w.id]; save("wall-tokens", tokens); await loadWall(); }); }
+async function setWish(w, to) { if (w.saving) return false; w.saving = true; const old = { opened: w.opened, pub: w.pub, award: w.award }; Object.assign(w, to); wallView(); busy++; try { await rpc("set_wish", { p_id: w.id, p_opened: w.opened, p_pub: w.pub, p_award: w.award || null }); return true; } catch (e) { Object.assign(w, old); wallView(); toast(why(e)); return false; } finally { busy--; w.saving = false; } }
+function removeWish(w) { const mine = !S.owner; ask(mine ? "Take back your wish?" : "Delete this wish?", mine ? "It disappears from the wall for good." : `${w.n}'s wish will be gone for good.`, mine ? "Take it back" : "Delete it", async () => { await rpc("delete_wish", { p_id: w.id, p_token: tokens[w.id] ?? null }); delete tokens[w.id]; save("wall-tokens", tokens); S.wishes = S.wishes.filter(x => x !== w); S.total--; wallView(); await loadWall(S.slug, true); }); }
 function ask(title, text, label, act) { $("sureT").textContent = title; $("sureP").textContent = text; $("sureB").textContent = label; $("sureB").onclick = async () => { $("sureB").disabled = true; try { await act(); $("sure").close(); } catch (e) { toast(why(e)); } $("sureB").disabled = false; }; $("sure").showModal(); }
 function envEl(w, tag = "div") { const e = mk(tag, "", "env"); if (w.capsule && isDay()) { e.classList.add("lock"); e.dataset.when = niceDate(1); } e.style.setProperty("--p", PAPERS[w.paper][1] === "#ffffff" ? "#fdf3e4" : PAPERS[w.paper][1]); const i = mk("i"); i.innerHTML = svg(PIC.hearts[1]("#fff")); e.append(i, mk("span", `From ${w.n}`, "from")); if (w.mini) { e.classList.add("has"); e.append(miniEl(w)); } return e; }
 
@@ -123,23 +134,25 @@ const MOODS = {
 const moodHint = { sweet: "Warm and gentle. Good for anyone.", funny: "Friends are nudged to tease you, kindly.", party: "Dares, high energy and double confetti.", calm: "Quiet words, neat cards, no confetti or movement." };
 let cheering = false, cheerTimer; // everyone on the wall celebrates when the candles go out
 function cheer(on) { clearTimeout(cheerTimer); cheering = on; document.body.classList.toggle("cheer", on); skin(); if (on) cheerTimer = setTimeout(() => cheer(false), 3000); }
+let lastLook = "";
 function skin() {
-  const L = S.wall.look, p = palette(L), [uri, w, h] = wallTile(L), k = [.65, 1, 1.5][L.size], root = document.documentElement.style, pg = $("page").style;
-  [["wall", p[1]], ["a", p[2]], ["b", p[3]], ["c", p[4]], ["tile", `url("${uri}")`], ["tz", `${w * k}px ${h * k}px`]].forEach(([n, v]) => root.setProperty("--" + n, v));
+  const L = S.wall.look, p = palette(L), [uri, w, h] = wallTile(L), k = [.65, 1, 1.5][L.size], root = document.documentElement.style, pg = $("page").style, key = JSON.stringify(L);
+  if (key !== lastLook) { lastLook = key; [["wall", p[1]], ["a", p[2]], ["b", p[3]], ["c", p[4]], ["tile", `url("${uri}")`], ["tz", `${w * k}px ${h * k}px`]].forEach(([n, v]) => root.setProperty("--" + n, v));
   pg.backgroundImage = `var(--grain),url("${uri}")`; pg.backgroundSize = `220px,${w * k}px ${h * k}px`; pg.backgroundColor = p[1];
-  $("flags").innerHTML = garland(L.hang, p); $("flags").style.height = L.hang === "none" ? "30px" : "";
+  $("flags").innerHTML = garland(L.hang, p); $("flags").style.height = L.hang === "none" ? "30px" : ""; }
   const f = FONTS[S.wall.font]; $("title").style.setProperty("--tf", `"${f[1]}",sans-serif`); $("title").style.setProperty("--tw", f[2]); $("title").textContent = titleText();
   const c = myCake(); $("cakeArt").innerHTML = svg(c.body, c.box);
-  const m = S.wall.me; let wideHero; $("person").innerHTML = personSvg(cheering ? { ...m, face: "laugh" } : m, p[2]); { const wide = $("person").firstChild.viewBox.baseVal.width; $("person").style.setProperty("--w", wide); wideHero = wide > 215; } document.body.classList.toggle("calm", S.wall.mood === "calm"); $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
+  const m = S.wall.me; $("person").innerHTML = personSvg(cheering ? { ...m, face: "laugh" } : m, p[2]); const wide = $("person").firstChild.viewBox.baseVal.width; $("person").style.setProperty("--w", wide); document.body.classList.toggle("calm", S.wall.mood === "calm"); $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
   const petNames = [m, m.pet2].filter(p => p.pet !== "none").map(p => p.petName.trim()).filter(Boolean);
-  $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts.map(f => f.trim()), petNames.length && `${petNames.join(" and ")}${petNames.at(-1).endsWith("s") ? "'" : "'s"} human`, m.sign && starSign()].filter(Boolean).map(t => mk("span", t))); $("facts").parentElement.classList.toggle("many", $("facts").children.length > 4 || wideHero);
+  $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts.map(f => f.trim()), petNames.length && `${petNames.join(" and ")}${petNames.at(-1).endsWith("s") ? "'" : "'s"} human`, m.sign && starSign()].filter(Boolean).map(t => mk("span", t))); $("facts").parentElement.classList.toggle("many", $("facts").children.length > 4 || wide > 215);
 }
+let wallKey = "", wallFrom;
 function wallView() {
   if (screen === "start") { $("dock").replaceChildren(); return; }
   const owner = S.owner, draft = !S.slug, maker = owner && S.wall.kind === "surprise" && !S.claimed, name = nameOf(), n = S.total, left = daysLeft();
   document.body.classList.toggle("owner", owner || draft); $("report").hidden = owner || draft;
   const today = iso(new Date()) === S.wall.date;
-  $("sub").textContent = !S.open ? `${left} ${left === 1 ? "day" : "days"} to go. ${owner || draft ? "" : MOODS[S.wall.mood][2]}` : S.later ? "One year later" : today ? "Today's the day!" : `Opened on ${niceDate()}`;
+  $("sub").textContent = !S.open ? `${left ? `${left} ${left === 1 ? "day" : "days"} to go.` : "Opening very soon."} ${owner || draft ? "" : MOODS[S.wall.mood][2]}` : S.later ? "One year later" : today ? "Today's the day!" : `Opened on ${niceDate()}`;
   const st = $("status"); st.replaceChildren(); st.hidden = draft; const goal = [5, 10, 20, 50, 100, 200, 500].find(g => g > n) || 500, waiting = S.wishes.filter(w => !w.opened && !locked(w)).length;
   if (!S.open) {
     st.append(mk("strong", n ? `${n} ${n === 1 ? "wish" : "wishes"} sealed so far` : "No wishes yet")); const g = mk("div", "", "goal"), i = mk("i"); i.style.width = n / goal * 100 + "%"; g.append(i);
@@ -148,38 +161,47 @@ function wallView() {
   else st.append(mk("strong", `${S.wishes.filter(w => w.pub).length} of ${n} wishes are on the wall`), mk("span", `${name} chooses which ones to share.`));
   if (!owner && S.wall.quiz.on && S.wall.quiz.qs.length && !S.later) { const b = mk("button", `How well do you know ${name}?`, "soft"), d = mk("div", "", "party"); b.onclick = playQuiz; d.append(b); st.append(d); }
   const list = S.wishes.filter(w => locked(w) ? !printing : S.open && owner && !w.opened ? false : printing === "pub" ? w.pub : true);
-  $("wall").replaceChildren(...list.map((w, i) => {
+  // Typing in the editor redraws the page, so notes are rebuilt only when something on them changed
+  const key = JSON.stringify([palette(S.wall.look), S.wall.date, owner, S.open, list.map(w => [w.id, w.opened, w.pub, w.award])]);
+  if (key !== wallKey || wallFrom !== S.wishes) { wallKey = key; wallFrom = S.wishes; $("wall").replaceChildren(...list.map((w, i) => {
     let e = locked(w) ? envEl(w) : noteEl(w, { heart: true, manage: owner }); e.style.setProperty("--r", [-1.6, 1.2, -.7, 1.8, -1.1, .8][i % 6] + "deg");
     if (!owner && tokens[w.id]) { const b = mk("button", "Take back my wish", "soft"), box = mk("div", "", "envbox"); b.onclick = () => removeWish(w); box.append(e, b); e = box; } return e;
-  }));
+  })); }
   const btn = (t, f, alt) => { const b = mk("button", t, "btn" + (alt ? " alt" : "")); b.onclick = f; return b; };
   $("dock").replaceChildren(...(draft ? [btn("Keep editing", () => setup(step))] : owner ? [S.open && !!waiting && btn(`Open ${waiting} ${waiting === 1 ? "wish" : "wishes"}`, openWishes), btn("Personalize", () => personalize("wall"), S.open), btn("Share", openShare, true)] : [btn(MOODS[S.wall.mood][1], () => openWish()), btn("Share", openShare, true)]).filter(Boolean));
 }
 function change() { persist(); skin(); wallView(); syncs.forEach(f => f()); swatches(); steps(); }
-const show = id => ["start", "wallpage", "gone"].forEach(x => $(x).hidden = x !== id);
+const show = id => ["loading", "start", "wallpage", "gone"].forEach(x => $(x).hidden = x !== id);
 function go(s) { screen = s; closeSetup(); show(s === "start" ? "start" : "wallpage"); change(); scrollTo(0, 0); if (s === "start") { document.title = "Birthday Wall"; $("report").hidden = true; myWalls(); } }
-function dead(title, text, label, act) { screen = "start"; show("gone"); $("goneT").textContent = title; $("goneP").textContent = text; $("goneB").textContent = label; $("goneB").onclick = act; wallView(); }
-const goHome = () => { history.replaceState(null, "", HOME); S = { ...S, slug: "", wall: blankWall("self"), wishes: [], scores: [], treats: [], total: 0, open: false, later: false, owner: false, claimed: false }; go("start"); };
-async function loadWall(slug = S.slug, quiet) {
-  let r; try { r = await rpc("get_wall", { p_slug: slug }); } catch (e) { why(e); if (!quiet) dead("The wall didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); return false; }
+function dead(title, text, label, act) { loads++; closeSetup(); screen = "start"; show("gone"); $("goneT").textContent = title; $("goneP").textContent = text; $("goneB").textContent = label; $("goneB").onclick = act; wallView(); }
+const goHome = () => { loads++; closeSetup(); history.replaceState(null, "", HOME); S = { ...S, slug: "", wall: blankWall("self"), wishes: [], scores: [], treats: [], total: 0, open: false, later: false, owner: false, claimed: false }; go("start"); };
+let loads = 0, lastRaw = "";
+const idle = () => S.slug && !document.hidden && !busy && !saveTimer && !printing && !document.body.classList.contains("setup") && !document.querySelector("dialog[open]");
+// quiet: keep the page if it fails. poll: a background refresh, dropped if the person started doing something meanwhile
+async function loadWall(slug = S.slug, quiet, poll) {
+  const run = ++loads; let r; if (!poll) busy++;
+  try { r = await rpc("get_wall", { p_slug: slug }); } catch (e) { why(e); if (run !== loads) return false; if (!quiet) dead("The wall didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); return false; } finally { if (!poll) busy--; }
+  const raw = iso(new Date()) + JSON.stringify(r); if (run !== loads || poll && (!idle() || raw === lastRaw)) return false; lastRaw = raw;
   if (!r) { dead("This wall isn't here", "The link may be cut off, or the wall was deleted.", "Make a birthday wall", goHome); return false; }
-  const first = S.slug !== slug; if (first && !document.querySelector("meta[name=robots]")) { const m = mk("meta"); m.name = "robots"; m.content = "noindex"; document.head.append(m); } S = { slug: r.slug, wall: cleanWall(r), wishes: r.wishes.map(cleanWish), scores: r.scores, treats: r.treats.map(t => own(TREATS, t, "cherries")), total: r.total, open: r.open, later: r.capsulesOpen, owner: r.owner, claimed: r.claimed };
+  const first = S.slug !== slug; if (first && !document.querySelector("meta[name=robots]")) { const m = mk("meta"); m.name = "robots"; m.content = "noindex"; document.head.append(m); } S = { slug: r.slug, wall: cleanWall(r), wishes: r.wishes.map(cleanWish), scores: r.scores, treats: r.treats.map(t => own(TREATS, t, "cherries")), total: r.total, open: r.open, later: r.capsulesOpen, owner: r.owner, claimed: r.claimed }; S.saved = { name: S.wall.name, date: S.wall.date };
   screen = r.owner ? "owner" : "friend"; document.title = `${S.wall.name}'s birthday wall`; if (first) go(screen); else change();
   if (r.owner && r.open && r.total && !read("seen-" + r.slug, false) && (r.kind === "self" || r.claimed)) { $("curT").textContent = `It's your day, ${nameOf()}!`; $("curtain").className = ""; if (!$("curtain").open) $("curtain").showModal(); }
   return true;
 }
-setInterval(() => { if (S.slug && !document.hidden && !busy && !saveTimer && !document.body.classList.contains("setup") && !document.querySelector("dialog[open]")) loadWall(S.slug, true); }, 30000);
+setInterval(() => { if (idle()) loadWall(S.slug, true, true); }, 30000);
 $("curB").onclick = () => { save("seen-" + S.slug, true); $("curtain").className = "go"; confetti(120); setTimeout(() => $("curtain").close(), 1350); };
 $("curtain").oncancel = () => save("seen-" + S.slug, true);
 $("cake").onclick = () => { const o = $("cake").classList.toggle("out"); $("cakeText").textContent = o ? "Light them again" : "Blow out the candles"; if (o) confetti(); cheer(o); };
 
 /* Setup in three steps, with the real wall as the live preview */
-function setup(n) { step = n; document.body.classList.add("setup"); $("panel").hidden = false; $("panel").scrollTop = 0; show("wallpage"); if (screen === "start") screen = "owner"; change(); if (n === 3) fillShare(); }
+function setup(n) { step = n; document.body.classList.add("setup"); $("panel").hidden = false; $("panel").scrollTop = 0; show("wallpage"); if (screen === "start") screen = "owner"; change(); if (n === 3) fillShare($("step3").querySelector(".sharebox")); $("panelT").focus({ preventScroll: true }); }
 // Keep the thing being edited in view above the panel on small screens
-function showEdited() { const e = { me: "person", cake: "cakeArt", title: "title" }[tab]; if (innerWidth < 760) scrollTo(0, e ? $(e).getBoundingClientRect().top + scrollY - 16 : 0); }
+function showEdited() { const e = { me: "person", cake: "cakeArt", title: "title" }[tab]; if (matchMedia("(max-width:899px)").matches) scrollTo(0, e ? $(e).getBoundingClientRect().top + scrollY - 16 : 0); }
 function personalize(t) { tab = t; setup(2); showEdited(); const p = $("panel"); if (t !== "wall") p.scrollTop = $("tabs").offsetTop - 10; }
 document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => personalize(b.dataset.edit));
-function closeSetup() { if (saveTimer) saveNow(); document.body.classList.remove("setup"); $("panel").hidden = true; }
+function closeSetup() {
+  if (S.slug && S.saved) { if (!S.wall.name.trim()) S.wall.name = S.saved.name; if (!dateOk()) S.wall.date = S.saved.date; } // never leave a wall without a name or a real date
+  if (saveTimer) saveNow(); document.body.classList.remove("setup"); $("panel").hidden = true; }
 function steps() {
   const self = S.wall.kind === "self"; [1, 2, 3].forEach(i => { $("step" + i).hidden = i !== step; $("dots").children[i - 1].className = i <= step ? "on" : ""; });
   $("panelT").textContent = ["Whose birthday?", "Make it theirs", "Send it out"][step - 1]; if (step === 2 && self) $("panelT").textContent = "Make it yours";
@@ -191,20 +213,21 @@ function steps() {
   document.querySelectorAll("[data-tab]").forEach(e => e.hidden = e.dataset.tab !== tab); { const k = pet().pet; $("petBox").hidden = k === "none"; $("coatBox").hidden = k === "fish"; $("finBox").hidden = k !== "fish"; $("markBox").hidden = !["cat", "dog"].includes(k); $("earBox").hidden = k !== "dog"; }
 }
 $("next").onclick = async () => {
-  if (step === 1) { const w = S.wall, max = $("fDate").max; if (!w.name.trim() || !w.date) { toast("Add a name and a birthday first."); return $(w.name.trim() ? "fDate" : "fName").focus(); } if (!$("fDate").disabled && (w.date < iso(new Date()) || w.date > max)) { toast(WHY.bad_date); return $("fDate").focus(); } }
+  if (step === 1) { const w = S.wall; if (!w.name.trim() || !w.date) { toast("Add a name and a birthday first."); return $(w.name.trim() ? "fDate" : "fName").focus(); } if (!$("fDate").disabled && !dateOk()) { toast(WHY.bad_date); return $("fDate").focus(); } }
   if (step === 2 && !S.slug) return createWall(); if (step === 3) return S.slug ? go("owner") : setup(1); setup(step + 1);
 };
 async function createWall() {
   if (!user) { save("wall-pending", true); return openAuth("up", "One last thing. Your account keeps your wall safe, and your friends won't need one."); }
-  $("next").disabled = true;
-  try { const slug = await rpc("create_wall", { p: toServer(S.wall) }); localStorage.removeItem(DRAFT); localStorage.removeItem("wall-pending"); history.replaceState(null, "", `${HOME}?w=${slug}`); if (await loadWall(slug)) setup(3); } catch (e) { toast(why(e)); } $("next").disabled = false;
+  // Cleared first, so a second tab signing in at the same moment can't make the same wall twice
+  forget("wall-pending"); $("next").disabled = true; $("next").textContent = "Saving…";
+  try { const slug = await rpc("create_wall", { p: toServer(S.wall) }); forget(DRAFT); history.replaceState(null, "", `${HOME}?w=${slug}`); if (await loadWall(slug)) setup(3); } catch (e) { toast(why(e)); } $("next").disabled = false; steps();
 }
-$("back").onclick = () => setup(step - 1); $("panelX").onclick = () => { closeSetup(); wallView(); };
-const begin = kind => { const d = read(DRAFT, null); let w = blankWall(kind); if (d) { try { const { kind: _k, name, date, age, quiz, ...design } = d; w = { ...cleanWall({ kind, name, date, age, quiz, design, owner: true }), kind }; if (!date || date < iso(new Date())) w.date = soon(); } catch { /* unusable draft */ } } S = { ...S, slug: "", wall: w, wishes: [], scores: [], treats: [], total: 0, open: false, later: false, owner: false, claimed: false }; screen = "owner"; setup(1); };
+$("back").onclick = () => setup(step - 1); $("panelX").onclick = () => { closeSetup(); change(); $("dock").firstChild?.focus({ preventScroll: true }); };
+const begin = kind => { loads++; const d = read(DRAFT, null); let w = blankWall(kind); if (d) { try { const { kind: _k, name, date, age, quiz, ...design } = d; w = { ...cleanWall({ kind, name, date, age, quiz, design, owner: true }), kind }; if (!date || date < iso(new Date())) w.date = soon(); } catch { /* unusable draft */ } } S = { ...S, slug: "", wall: w, wishes: [], scores: [], treats: [], total: 0, open: false, later: false, owner: false, claimed: false }; screen = "owner"; setup(1); };
 $("goSelf").onclick = () => begin("self"); $("goSurprise").onclick = () => begin("surprise");
 const W = () => S.wall;
 group("kind", [["self", "It's mine"], ["surprise", "It's a surprise"]], () => W().kind, v => W().kind = v);
-const bind = (id, get, set) => { const e = $(id), box = e.type === "checkbox"; e[box ? "onchange" : "oninput"] = () => { set(box ? e.checked : e.value); change(); }; syncs.push(() => { if (document.activeElement !== e || box) e[box ? "checked" : "value"] = get(); }); };
+const bind = (id, get, set) => { const e = $(id), box = e.type === "checkbox"; e[box ? "onchange" : "oninput"] = () => { set(box ? e.checked : e.value); change(); }; const f = () => { if (document.activeElement !== e || box) e[box ? "checked" : "value"] = get(); }; e.addEventListener("blur", () => setTimeout(f)); syncs.push(f); };
 bind("fName", () => W().name, v => W().name = v); bind("fDate", () => W().date, v => W().date = v); bind("fAge", () => W().age, v => W().age = /^\d{1,3}$/.test(v) && +v > 0 && +v <= 120 ? String(+v) : "");
 bind("fShowAge", () => W().showAge, v => W().showAge = v); bind("fSprinkles", () => W().cake.sprinkles, v => W().cake.sprinkles = v); bind("fNick", () => W().me.nick, v => W().me.nick = v); bind("fSign", () => W().me.sign, v => W().me.sign = v);
 bind("fPetName", () => pet().petName, v => pet().petName = v);
@@ -285,23 +308,24 @@ group("wPens", PENS.map((c, i) => [i, `Pen colour ${i + 1}`]), () => pen, v => p
 for (const [id, k] of [["wMsg", "m"], ["wName", "n"], ["wSong", "song"], ["wLink", "link"], ["wWhen", "when"]]) $(id).oninput = () => { D[k] = $(id).value; draft(); };
 $("idea").onclick = () => { const pool = D.kind === "note" ? MOODS[S.wall.mood][3] : IDEAS[D.kind], t = pool[ideaN++ % pool.length]; if (D.kind === "doodle" || (D.m && ![...Object.values(IDEAS), ...Object.values(MOODS).map(m => m[3])].flat().includes(D.m))) $("ideaText").textContent = t; else { D.m = $("wMsg").value = t; $("wMsg").focus(); draft(); } };
 let cur = null; const pad = $("pad"), at = e => { const r = pad.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 640 / r.width), Math.round((e.clientY - r.top) * 440 / r.height)]; };
-pad.onpointerdown = e => { if (e.button) return; const [x, y] = at(e); pad.setPointerCapture(e.pointerId); if (D.art.length >= 400) return toast("That's a full doodle. Undo to keep drawing."); cur = tool === "pen" ? { c: pen, w: 9, p: [x, y] } : { c: pen, k: tool, x, y, r: 45 }; D.art.push(cur); paintDoodle(pad, D.art); };
-pad.onpointermove = e => { if (!cur) return; const [x, y] = at(e); if (cur.p) { const l = cur.p.length; if (l < 1600 && Math.hypot(x - cur.p[l - 2], y - cur.p[l - 1]) > 4) cur.p.push(x, y); } else cur.r = Math.round(Math.min(200, Math.max(45, Math.hypot(x - cur.x, y - cur.y)))); paintDoodle(pad, D.art); };
-pad.onpointerup = pad.onpointercancel = () => { if (cur) { cur = null; draft(); } }; $("wUndo").onclick = () => { D.art.pop(); draft(); };
+let padFrame = 0; const padSoon = () => { padFrame ||= requestAnimationFrame(() => { padFrame = 0; paintDoodle(pad, D.art); }); };
+pad.onpointerdown = e => { if (e.button || cur) return; const [x, y] = at(e); pad.setPointerCapture(e.pointerId); if (D.art.length >= 400) return toast("That's a full doodle. Undo to keep drawing."); cur = tool === "pen" ? { c: pen, w: 9, p: [x, y] } : { c: pen, k: tool, x, y, r: 45 }; cur.id = e.pointerId; Object.defineProperty(cur, "id", { enumerable: false }); D.art.push(cur); padSoon(); };
+pad.onpointermove = e => { if (cur?.id !== e.pointerId) return; const [x, y] = at(e); if (cur.p) { const l = cur.p.length; if (l < 1600 && Math.hypot(x - cur.p[l - 2], y - cur.p[l - 1]) > 4) cur.p.push(x, y); } else cur.r = Math.round(Math.min(200, Math.max(45, Math.hypot(x - cur.x, y - cur.y)))); padSoon(); };
+pad.onpointerup = pad.onpointercancel = e => { if (cur?.id === e.pointerId) { cur = null; draft(); } }; $("wUndo").onclick = () => { D.art.pop(); draft(); };
 function openWish() { $("wishT").textContent = MOODS[S.wall.mood][1]; draft(); $("wish").showModal(); }
 $("wishForm").onsubmit = async e => {
   e.preventDefault(); D.m = D.m.trim(); D.n = D.n.trim(); const bad = (t, id) => { $("wErr").textContent = t; if (id) $(id).focus(); };
   if (D.kind === "doodle" ? !D.art.length : D.kind === "song" ? !D.song.trim() : !D.m) return bad({ doodle: "Draw something first.", song: "Add the song's name.", note: "Write your wish first.", memory: "Tell the memory first.", coupon: "Say what the coupon is good for." }[D.kind], { doodle: "", song: "wSong" }[D.kind] ?? "wMsg");
   if (D.kind === "song" && D.link && !/^https:\/\//.test(D.link)) return bad("Links need to start with https://", "wLink"); if (!D.n) return bad("Add your name.", "wName");
   if (JSON.stringify(D.art).length > 55000) return bad("This doodle is too detailed to send. Undo a few strokes.");
-  const go1 = $("wishForm").querySelector(".end .btn"), token = crypto.randomUUID(); go1.disabled = true; $("wErr").textContent = "";
+  const go1 = $("wishForm").querySelector(".end .btn"), token = D.token ??= crypto.randomUUID(), sealed = go1.textContent; go1.disabled = true; go1.textContent = "Sending…"; $("wErr").textContent = ""; busy++; // the same token on a retry, so one wish can't be posted twice
   try {
     const { n, kind, m, paper, shape, tape, stickers, art, song, link, when, treat, capsule, mini } = D;
     const id = await rpc("post_wish", { p_slug: S.slug, p: { n, kind, m, paper, shape, tape, stickers, art: kind === "doodle" ? art : [], song: kind === "song" ? song : "", link: kind === "song" ? link : "", when: kind === "memory" ? when : "", treat, capsule, mini }, p_token: token });
-    if (mini) save("wall-mini", mini); else localStorage.removeItem("wall-mini");
+    if (mini) save("wall-mini", mini); else forget("wall-mini");
     tokens[id] = token; save("wall-tokens", tokens); D = blank(); D.n = n; ["wMsg", "wSong", "wLink", "wWhen"].forEach(i => $(i).value = ""); $("ideaText").textContent = ""; $("wCap").checked = false; $("wish").close();
-    await loadWall(S.slug, true); $("sentP").textContent = capsule ? `Your time capsule opens on ${niceDate(1)}. Your treat is already on the cake.` : `${nameOf()} ${isDay() ? "can open it now" : `will open it on ${niceDate()}`}. That's ${S.total} ${S.total === 1 ? "wish" : "wishes"} so far. Who else should be on this wall?`; $("sent").showModal(); confetti();
-  } catch (x) { bad(why(x)); } go1.disabled = false;
+    if (!await loadWall(S.slug, true)) S.total++; $("sentP").textContent = capsule ? `Your time capsule opens on ${niceDate(1)}. Your treat is already on the cake.` : `${nameOf()} ${isDay() ? "can open it now" : `will open it on ${niceDate()}`}. That's ${S.total} ${S.total === 1 ? "wish" : "wishes"} so far. Who else should be on this wall?`; $("sent").showModal(); confetti();
+  } catch (x) { const t = why(x); bad(t); if (!$("wish").open) toast(t); } finally { busy--; go1.disabled = false; go1.textContent = sealed; }
 };
 $("invite").onclick = () => { $("sent").close(); openShare(); }; $("mine").onclick = () => { $("sent").close(); goHome(); };
 
@@ -329,23 +353,20 @@ async function story(cv) {
   g.fillStyle = "#fff"; g.fillRect(150, 1430, 780, 330); const q = qrModules(), n = q.getModuleCount(), m = Math.floor(270 / n); g.fillStyle = INK; for (let r = 0; r < n; r++) for (let d = 0; d < n; d++) if (q.isDark(r, d)) g.fillRect(185 + d * m, 1430 + (330 - n * m) / 2 + r * m, m, m);
   g.textAlign = "left"; g.fillStyle = p[2]; g.font = "800 58px Grandstander"; g.fillText("Scan to add", 490, 1570); g.fillText("your wish", 490, 1636); g.fillStyle = INK; g.font = '600 34px "Shantell Sans"'; g.fillText(`Opens ${niceDate()}`, 490, 1700);
 }
-function fillShare() {
-  document.querySelectorAll(".sharebox").forEach(box => {
+function fillShare(box) {
     const link = mk("div", "", "link"), copy = mk("button", "Copy", "soft"); copy.type = "button"; link.append(mk("code", wallLink().replace(/^https?:\/\//, "")), copy);
     copy.onclick = async () => { try { await navigator.clipboard.writeText(wallLink()); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 2000); } catch { copy.textContent = "Couldn't copy"; } };
     const cv = mk("canvas"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Story image with the title, cake and a QR code"); const side = mk("div", "", "stack"), wa = mk("a", "WhatsApp", "btn"), img = mk("button", "Share story image", "btn alt"), qr = mk("div", "", "qr");
     wa.href = "https://wa.me/?text=" + encodeURIComponent(shareText()); wa.target = "_blank"; wa.rel = "noopener noreferrer"; wa.style.cssText = "text-decoration:none;text-align:center";
     img.onclick = () => shareCanvas(cv, `${slug()}-birthday-wall.png`, shareText());
     const grid = mk("div", "", "sharegrid"); side.append(wa, img, qr); grid.append(cv, side); box.replaceChildren(link, grid); if (S.owner && S.wall.kind === "surprise" && !S.claimed) box.append(claimBox());
-    try { qr.innerHTML = qrModules().createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch (e) { console.error(e); } story(cv).catch(e => { console.error(e); cv.hidden = true; img.hidden = true; });
-  });
+    try { qr.innerHTML = qrModules().createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch (e) { console.error(e); } img.disabled = true; story(cv).then(() => img.disabled = false, e => { console.error(e); cv.hidden = true; img.hidden = true; });
 }
-function shareCanvas(cv, name, text) {
-  cv.toBlob(async b => {
-    const file = new File([b], name, { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch { /* closed the share sheet */ } }
-    else { const a = mk("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Image saved to your downloads."); }
-  });
+async function shareCanvas(cv, name, text) {
+  const b = await new Promise(ok => cv.toBlob(ok, "image/png")); if (!b) return toast("Couldn't make the image. Try again.");
+  const file = new File([b], name, { type: "image/png" });
+  if (navigator.canShare?.({ files: [file] })) { try { return await navigator.share({ files: [file], text }); } catch (e) { if (e.name === "AbortError") return; } } // closed the share sheet, or sharing is blocked and we save instead
+  const a = mk("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Image saved to your downloads.");
 }
 function claimBox() {
   const box = mk("div", "", "hint"), b = mk("button", "Get the birthday link", "soft"), out = mk("div"); b.type = "button"; box.style.marginTop = "1rem";
@@ -353,7 +374,7 @@ function claimBox() {
   b.onclick = async () => { b.disabled = true; try { const url = `${HOME}#claim=${await rpc("new_claim", { p_slug: S.slug })}`, row = mk("div", "", "link"), c = mk("button", "Copy", "soft"); c.type = "button"; c.onclick = async () => { try { await navigator.clipboard.writeText(url); c.textContent = "Copied"; } catch { c.textContent = "Couldn't copy"; } }; row.append(mk("code", url.replace(/^https?:\/\//, "")), c); out.replaceChildren(row, mk("p", "Copy it now. Getting a new link turns this one off.")); b.textContent = "Get a new link"; } catch (e) { toast(why(e)); } b.disabled = false; };
   return box;
 }
-function openShare() { fillShare(); $("share").showModal(); }
+function openShare() { fillShare($("share").querySelector(".sharebox")); $("share").showModal(); }
 
 /* Opening wishes one at a time */
 function openWishes() { $("opener").showModal(); nextWish(); }
@@ -361,12 +382,18 @@ function nextWish() {
   const left = S.wishes.filter(w => !w.opened && !locked(w)), w = left.at(-1), st = $("stage"); $("count").textContent = left.length ? `${left.length} to open` : "All opened";
   if (!w) { const b = mk("div", "", "sayit"), r = mk("div", "", "row"), a = mk("button", "See my wall", "btn"), k = mk("button", "Play my recap", "btn alt"), caps = S.wishes.filter(locked).length; a.onclick = () => $("opener").close(); k.onclick = () => { $("opener").close(); openRecap(); }; r.append(a, k); b.append(mk("h2", "That's everyone who loves you"), mk("p", `${S.total - caps} ${S.total - caps === 1 ? "wish" : "wishes"}, all yours to keep.${caps ? ` Plus ${caps} locked until next year.` : ""}`), r); st.replaceChildren(b); confetti(120); return; }
   const e = envEl(w, "button"); e.setAttribute("aria-label", `Open the wish from ${w.n}`); st.replaceChildren(e, mk("p", "")); e.focus();
-  e.onclick = () => { if (e.classList.contains("open")) return; e.classList.add("open"); setTimeout(() => { if (!$("opener").open) return; const n = noteEl(w), r = mk("div", "", "row"), pub = mk("button", "Put it on the wall", "btn"), priv = mk("button", "Keep it private", "btn alt"); const pick = async v => { pub.disabled = priv.disabled = true; if (await setWish(w, { opened: true, pub: v })) nextWish(); else pub.disabled = priv.disabled = false; }; pub.onclick = () => pick(true); priv.onclick = () => pick(false); r.append(pub, priv); st.replaceChildren(n, r); pub.focus(); confetti(30); const cv = n.querySelector("canvas"); if (cv) replay(cv, w.art); }, 550); };
+  e.onclick = () => { if (e.classList.contains("open")) return; e.classList.add("open"); setTimeout(() => { if (!$("opener").open || !e.isConnected) return; const n = noteEl(w), r = mk("div", "", "row"), pub = mk("button", "Put it on the wall", "btn"), priv = mk("button", "Keep it private", "btn alt"); const pick = async v => { pub.disabled = priv.disabled = true; if (await setWish(w, { opened: true, pub: v })) nextWish(); else pub.disabled = priv.disabled = false; }; pub.onclick = () => pick(true); priv.onclick = () => pick(false); r.append(pub, priv); st.replaceChildren(n, r); pub.focus(); confetti(30); const cv = n.querySelector("canvas"); if (cv) replay(cv, w.art); }, 550); };
 }
 $("opener").addEventListener("close", change);
 
 /* Keeping it */
-function printWall(mode) { printing = mode; $("keep").close(); wallView(); setTimeout(() => { window.print(); printing = false; wallView(); }, 150); }
+function printWall(mode) {
+  if (!window.print) return toast("This browser can't print. Open the wall in Safari or Chrome.");
+  printing = mode; $("keep").close(); wallView();
+  // Phones carry on running while the print window is open, so private wishes only return once it closes
+  const done = () => { if (printing) { printing = false; wallView(); } };
+  setTimeout(() => { addEventListener("afterprint", done, { once: true }); window.print(); setTimeout(() => addEventListener("pointerdown", done, { once: true }), 500); }, 150);
+}
 $("printPub").onclick = () => printWall("pub"); $("printAll").onclick = () => printWall("all");
 
 /* Shareable cards: awards, thank-you and recap all use one poster */
@@ -384,11 +411,11 @@ async function poster(cv, { top, big, text = "" }) {
   g.fillStyle = INK; g.font = body.replace("50px", ts + "px"); tl.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 165 + bl.length * bs * 1.15 + ts * (.8 + i * 1.35))); g.restore();
   const img = await loadImg(svgUri(c.w * 3, c.h * 3, c.body, c.box)); g.drawImage(img, X / 2 - c.w * k / 2, y0 + bh + 60, c.w * k, c.h * k);
   g.font = "800 40px Grandstander"; const foot = "Make yours: " + HOME.replace(/^https?:\/\//, "").replace(/\/$/, ""), fw = Math.min(900, g.measureText(foot).width + 80); g.fillStyle = "#fff"; g.fillRect(X / 2 - fw / 2, Y - 130, fw, 76); g.fillStyle = INK; g.fillText(foot, X / 2, Y - 80, 840);
-  if (run !== posterRun) return; // a newer card was asked for while this one was drawing
-  cv.width = X; cv.height = Y; cv.getContext("2d").drawImage(off, 0, 0);
+  if (run !== posterRun) return false; // a newer card was asked for while this one was drawing
+  cv.width = X; cv.height = Y; cv.getContext("2d").drawImage(off, 0, 0); return true;
 }
 let slides = [], slide = 0;
-const paintCard = () => poster($("cardCv"), slides[slide]).catch(e => { console.error(e); toast("Couldn't draw that card."); });
+const paintCard = async () => { $("cardShare").disabled = true; try { if (await poster($("cardCv"), slides[slide])) $("cardShare").disabled = false; } catch (e) { console.error(e); toast("Couldn't draw that card."); } };
 function showCard(title, list, mode) {
   slides = list; slide = 0; $("cardT").textContent = title; $("cardMsg").hidden = mode !== "thanks"; $("slideNav").hidden = list.length < 2; $("cardShare").textContent = list.length > 1 ? "Share this slide" : "Share image"; turn(0); $("cardDlg").showModal();
 }
@@ -465,44 +492,45 @@ function waitForEmail(email, password) {
   addEventListener("focus", back); $("auth").addEventListener("close", stop); b.type = "button"; b.onclick = () => attempt(true); $("authAlt").replaceChildren(b, note); b.focus();
 }
 $("authForm").onsubmit = async e => {
-  e.preventDefault(); const email = $("email").value.trim(), password = $("pw").value; $("authErr").textContent = ""; $("authGo").disabled = true;
+  e.preventDefault(); const email = $("email").value.trim(), password = $("pw").value; $("authErr").textContent = ""; $("authGo").disabled = true; $("authGo").textContent = "One moment…"; const ready = () => { $("authGo").disabled = false; $("authGo").textContent = AUTH[mode][1]; };
   try {
     if (mode === "in") { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; $("auth").close(); await arrived(); }
     if (mode === "up") { const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: HOME } }); if (error) throw error; if (data.session) { $("auth").close(); await arrived(); } else waitForEmail(email, password); }
     if (mode === "forgot") { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: HOME }); if (error) throw error; told("Check your email", `If ${email} has an account, a reset link is on its way.`); }
     if (mode === "fresh") { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; $("auth").close(); toast("Password saved."); await arrived(); }
-  } catch (x) { if (mode === "in" && x.code === "email_not_confirmed") { $("authGo").disabled = false; return waitForEmail(email, password); } console.error(x); $("authErr").textContent = { invalid_credentials: "That email and password don't match.", email_not_confirmed: "Open the link in your email first.", user_already_exists: "You already have an account. Sign in instead.", weak_password: "Pick a longer or less common password.", over_email_send_rate_limit: "Too many emails were sent just now. Try again in an hour.", same_password: "That's your current password. Pick a new one." }[x.code] || "That didn't work. Check the details and try again."; }
-  $("authGo").disabled = false;
+  } catch (x) { if (mode === "in" && x.code === "email_not_confirmed") { ready(); return waitForEmail(email, password); } console.error(x); $("authErr").textContent = { invalid_credentials: "That email and password don't match.", email_not_confirmed: "Open the link in your email first.", user_already_exists: "You already have an account. Sign in instead.", weak_password: "Pick a longer or less common password.", over_email_send_rate_limit: "Too many emails were sent just now. Try again in an hour.", same_password: "That's your current password. Pick a new one." }[x.code] || "That didn't work. Check the details and try again."; }
+  ready();
 };
 function nav() { $("navWalls").hidden = !user; $("navAccount").textContent = user ? "Account" : "Sign in"; }
 $("navAccount").onclick = () => { if (!user) return openAuth("in"); $("accE").textContent = `Signed in as ${user.email}`; $("account").showModal(); };
 $("navWalls").onclick = () => { closeSetup(); goHome(); }; $("home").onclick = e => { e.preventDefault(); closeSetup(); goHome(); };
-$("signOut").onclick = async () => { await sb.auth.signOut(); user = null; nav(); $("account").close(); goHome(); };
+$("signOut").onclick = async () => { closeSetup(); await saving; const { error } = await sb.auth.signOut().catch(error => ({ error })); if (error) await sb.auth.signOut({ scope: "local" }).catch(why); user = null; nav(); $("account").close(); goHome(); };
 $("delAcc").onclick = () => { $("account").close(); ask("Delete your account?", "Your account, every wall you own and all their wishes will be gone for good.", "Delete everything", async () => { await rpc("delete_account"); await sb.auth.signOut({ scope: "local" }); user = null; nav(); goHome(); toast("Your account is deleted."); }); };
 async function myWalls() {
   $("mineBox").hidden = true; if (!user) return; let list; try { list = await rpc("my_walls"); } catch (e) { return toast(why(e)); } $("mineBox").hidden = !list.length;
   $("mineList").replaceChildren(...list.map(w => { const li = mk("li"), a = mk("a", `${w.name}'s wall`), d = mk("button", "Delete", "soft"); a.href = `${HOME}?w=${w.slug}`; d.setAttribute("aria-label", `Delete ${w.name}'s wall`); d.onclick = () => ask(`Delete ${w.name}'s wall?`, `The wall and its ${w.total} ${w.total === 1 ? "wish" : "wishes"} will be gone for good.`, "Delete wall", async () => { await rpc("delete_wall", { p_slug: w.slug }); await myWalls(); }); li.append(a, mk("span", `${w.total} ${w.total === 1 ? "wish" : "wishes"}`), d); return li; }));
 }
 $("report").onclick = () => $("reportDlg").showModal();
-$("reportForm").onsubmit = async e => { e.preventDefault(); const t = $("repW").value.trim(); if (!t) return; try { await rpc("report_wall", { p_slug: S.slug, p_reason: t }); $("repW").value = ""; $("reportDlg").close(); toast("Thanks. We'll take a look."); } catch (x) { toast(why(x)); } };
+$("reportForm").onsubmit = async e => { e.preventDefault(); const t = $("repW").value.trim(); if (!t) return; const b = e.submitter; b.disabled = true; try { await rpc("report_wall", { p_slug: S.slug, p_reason: t }); $("repW").value = ""; $("reportDlg").close(); toast("Thanks. We'll take a look."); } catch (x) { toast(why(x)); } b.disabled = false; };
 
 /* ---------- Birthday link, and starting up ---------- */
 async function claim(token) {
   let info; try { info = await rpc("claim_info", { p_token: token }); } catch (e) { why(e); return dead("That didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); }
-  const forget = () => { localStorage.removeItem("wall-claim"); goHome(); };
-  if (!info) return dead("This link no longer works", "Someone may have made a newer one. Ask the friend who sent it.", "Go to the start", forget);
-  if (!info.open) { const [y, m, d] = info.date.split("-").map(Number); return dead("No peeking!", `This link opens on ${new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "long" })}. Keep it safe until then.`, "Go to the start", forget); }
+  const leave = () => { forget("wall-claim"); goHome(); };
+  if (!info) return dead("This link no longer works", "Someone may have made a newer one. Ask the friend who sent it.", "Go to the start", leave);
+  if (!info.open) { const [y, m, d] = info.date.split("-").map(Number); return dead("No peeking!", `This link opens on ${new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "long" })}. Keep it safe until then.`, "Go to the start", leave); }
   dead(`Happy birthday, ${str(info.name, 30)}!`, "Your friends made you a wall full of wishes. Make it yours, then open them one by one.", "Make this wall mine", async () => {
     save("wall-claim", token); if (!user) return openAuth("up", "Create an account so the wall is yours to keep.");
-    try { const slug = await rpc("claim_wall", { p_token: token }); localStorage.removeItem("wall-claim"); history.replaceState(null, "", `${HOME}?w=${slug}`); await loadWall(slug); } catch (e) { toast(why(e)); }
+    $("goneB").disabled = true; try { const slug = await rpc("claim_wall", { p_token: token }); forget("wall-claim"); history.replaceState(null, "", `${HOME}?w=${slug}`); await loadWall(slug); } catch (e) { toast(why(e)); } $("goneB").disabled = false;
   });
 }
 async function arrived() { // runs after every sign-in
   user = (await sb.auth.getSession()).data.session?.user ?? null; nav(); if (!user) return;
   const c = read("wall-claim", null); if (c) return claim(c);
   if (read("wall-pending", false) && read(DRAFT, null)) { const k = read(DRAFT, null).kind === "surprise" ? "surprise" : "self"; begin(k); setup(2); return createWall(); }
-  if (S.slug) return loadWall(); go("start");
+  if (S.slug) return loadWall(); if (document.body.classList.contains("setup")) return change(); go("start"); // signing in halfway through setup keeps you there
 }
+document.querySelectorAll("dialog").forEach(d => d.addEventListener("close", () => { if (d.contains($("toast"))) document.body.append($("toast")); }));
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 sb.auth.onAuthStateChange((event, session) => { user = session?.user ?? null; nav(); if (event === "PASSWORD_RECOVERY") setTimeout(() => openAuth("fresh"), 0); });
 (async () => {
@@ -513,4 +541,4 @@ sb.auth.onAuthStateChange((event, session) => { user = session?.user ?? null; na
     const elsewhere = user && !read("wall-claim", null) && !(read("wall-pending", false) && read(DRAFT, null)); await arrived();
     if (elsewhere) { told("Email confirmed", "Started on another device? Go back to it and your wall carries on there. Or close this and make a wall here."); $("auth").showModal(); }
   }
-})();
+})().catch(e => { why(e); dead("That didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); });
