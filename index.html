@@ -1,87 +1,87 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<meta name="description" content="Leave a note, a doodle or a song on the birthday wall.">
-<title>Birthday wall</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Make a birthday wall, send one link, and let friends fill it with wishes that stay sealed until the day.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://ehpejrksjzwjuebdgwoj.supabase.co; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="A birthday wall is waiting for your wish"><meta property="og:description" content="Leave a note, a doodle or a memory. It stays sealed until the day.">
+<title>Birthday Wall</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎂</text></svg>">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Chango&family=Gochi+Hand&family=Pixelify+Sans:wght@500&display=swap">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header>
-  <div>
-    <h1 id="title"></h1>
-    <p id="sub"></p>
-  </div>
-  <div class="bar">
-    <div class="seg" id="views" role="group" aria-label="View">
-      <button data-v="board">Board</button><button data-v="list">List</button>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&family=Shantell+Sans:wght@400;600&family=Reenie+Beanie&family=Pacifico&family=Shrikhand&family=Pixelify+Sans:wght@600&family=Chango&display=swap">
+<link rel="stylesheet" href="style.css"></head><body>
+<nav class="top" aria-label="Main"><a href="./" id="home">Birthday Wall</a><div><button id="navWalls" hidden>My walls</button><button id="navAccount">Sign in</button></div></nav>
+<div id="page">
+  <svg id="flags" viewBox="0 0 1400 90" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg>
+  <section id="start" hidden><div class="startcard paper"><i class="tape"></i><h1>A wall full of birthday wishes</h1><p>Send one link. Friends leave notes, doodles and memories. Everything stays sealed until the big day.</p><div class="row mid"><button class="btn" id="goSelf">It's my birthday</button><button class="btn alt" id="goSurprise">Surprise a friend</button></div></div><div id="mineBox" class="paper" hidden><h2>My walls</h2><ul id="mineList"></ul></div></section>
+  <section id="gone" hidden><div class="startcard paper"><i class="tape"></i><h1 id="goneT"></h1><p id="goneP"></p><button class="btn" id="goneB"></button></div></section>
+  <section id="wallpage">
+    <div class="hero">
+      <div class="who"><div id="person"></div><div id="facts"></div><button class="edit" data-edit="me">Edit character</button></div>
+      <div class="label paper"><i class="tape"></i><h1 id="title"></h1><p id="sub"></p><button class="edit" data-edit="title">Edit title</button></div>
+      <div class="cakebox"><button id="cake"><span id="cakeArt"></span><span id="cakeText">Blow out the candles</span></button><button class="edit" data-edit="cake">Edit cake</button></div>
     </div>
-    <div class="seg" id="zoom" role="group" aria-label="Zoom">
-      <button data-z="-1" aria-label="Zoom out">−</button><button data-z="0">Fit</button><button data-z="1" aria-label="Zoom in">+</button>
-    </div>
-    <button class="btn go" id="add">Make a card</button>
-  </div>
-</header>
-<main id="view" tabindex="0" aria-label="Birthday cards">
-  <div id="sizer"><div id="board"></div></div>
-</main>
-<div id="empty" role="status"><strong>Loading the wall…</strong></div>
+    <div class="status paper" id="status"></div>
+    <div id="wall"></div>
+  </section>
+  <footer><button id="report" hidden>Report this wall</button><a href="privacy.html">Privacy</a></footer>
+</div>
+<div class="dock" id="dock"></div>
 <p id="toast" role="status"></p>
 
-<dialog id="dlg" aria-labelledby="dlgT">
-  <form id="form" novalidate>
-    <div class="top"><h2 id="dlgT">Make a card</h2><button type="button" class="btn" id="cancel">Close</button></div>
-    <div class="maker">
-      <div class="stage">
-        <div class="card" id="draft">
-          <div class="paper"><canvas id="pad" width="800" height="600" aria-label="Drawing area"></canvas><span id="hint">Draw here</span></div>
-          <label class="sr" for="msg">Message</label>
-          <textarea id="msg" class="msg" rows="3" maxlength="300" placeholder="Write a wish, a memory, an inside joke…"></textarea>
-          <label class="sr" for="name">Your name</label>
-          <input id="name" class="who" maxlength="40" autocomplete="given-name" placeholder="Your name">
-        </div>
-        <div class="acts"><button type="button" class="btn" id="undo">Undo</button><button type="button" class="btn" id="clear">Clear drawing</button><button type="button" class="btn" id="play">Replay</button></div>
-      </div>
-      <div class="tools">
-        <div class="seg wide" id="tabs" role="group" aria-label="Tools"><button type="button" data-t="draw">Doodle</button><button type="button" data-t="design">Card design</button></div>
-        <div id="t-draw">
-          <h3>Draw</h3><div class="opts" id="pens"></div>
-          <h3>Shapes</h3><div class="opts" id="shapes"></div>
-          <label class="check"><input type="checkbox" id="fill" checked> Fill shapes with colour</label>
-          <h3>Stamps</h3><div class="opts" id="stamps"></div>
-          <h3>Colour</h3><div class="opts" id="inks"></div>
-          <h3>Thickness</h3><div class="opts" id="sizes"></div>
-        </div>
-        <div id="t-design" hidden>
-          <h3>Colour</h3><div class="opts" id="colors"></div>
-          <h3>Pattern</h3><div class="opts" id="patterns"></div>
-          <h3>Shape</h3><div class="opts" id="frames"></div>
-          <h3>Lettering</h3><div class="opts" id="fonts"></div>
-          <button type="button" class="btn" id="shuffle">Surprise me</button>
-          <h3><label for="link">Song or link (optional)</label></h3>
-          <input class="field" id="link" type="url" maxlength="500" placeholder="https://">
-        </div>
-      </div>
-    </div>
-    <div class="end"><p class="err" id="err" role="alert"></p><button class="btn go" id="send">Put it on the wall</button></div>
-  </form>
-</dialog>
+<aside id="panel" class="paper" hidden aria-label="Set up your wall">
+  <div class="between"><h2 id="panelT"></h2><button class="soft" id="panelX">Close</button></div>
+  <ol id="dots" aria-hidden="true"><li></li><li></li><li></li></ol>
+  <div id="step1">
+    <div class="pill" id="kind"></div><p class="hint" id="dateHint"></p>
+    <label for="fName" id="lName"></label><input class="f" id="fName" maxlength="30" autocomplete="off">
+    <label for="fDate" id="lDate">Next birthday</label><input class="f" id="fDate" type="date">
+    <label for="fAge">Turning (optional)</label><input class="f" id="fAge" type="number" min="1" max="120" inputmode="numeric">
+    <label class="check"><input type="checkbox" id="fShowAge"> Show the age on the cake</label>
+    <p class="hint" id="sealHint"></p>
+  </div>
+  <div id="step2" hidden>
+    <h3>Start with a theme</h3><div class="themes" id="themes"></div>
+    <div class="tabs" id="tabs"></div>
+    <div data-tab="wall"><h3>Colour</h3><div class="sw" id="cols"></div><h3>Background</h3><div class="pats" id="pats"></div><h3>Picture colours</h3><div class="pill" id="modes"></div><h3>Picture size</h3><div class="pill" id="sizes"></div><h3>Hang across the top</h3><div class="pill" id="hang"></div></div>
+    <div data-tab="cake"><h3>Flavour</h3><div class="pill" id="flavour"></div><h3>Icing</h3><div class="pill" id="icing"></div><h3>Topping</h3><div class="pill" id="topping"></div><h3>Layers to start with</h3><div class="pill" id="tiers"></div><p class="hint">Every friend adds a treat. The cake gains a layer at 5 and 10 wishes.</p><label class="check"><input type="checkbox" id="fSprinkles"> Sprinkles</label></div>
+    <div data-tab="me"><h3>Skin</h3><div class="sw" id="skin"></div><h3>Hair</h3><div class="pill" id="hair"></div><h3 id="hcT">Hair colour</h3><div class="sw" id="hairColor"></div><h3>Clothes</h3><div class="pill" id="clothes"></div><h3>Clothes colour</h3><div class="sw" id="outfit"></div><h3>Extras</h3><div class="pill" id="extras"></div><h3>Pet</h3><div class="pill" id="pet"></div>
+      <h3><label for="fNick">Nickname</label></h3><input class="f" id="fNick" maxlength="24"><h3>Three things they should know</h3><input class="f" id="fFact0" maxlength="32" aria-label="First thing"><input class="f" id="fFact1" maxlength="32" aria-label="Second thing"><input class="f" id="fFact2" maxlength="32" aria-label="Third thing"><label class="check"><input type="checkbox" id="fSign"> Show star sign</label></div>
+    <div data-tab="mood"><h3>How should it feel?</h3><div class="pill" id="mood"></div><p class="hint" id="moodHint"></p></div>
+    <div data-tab="quiz"><label class="check"><input type="checkbox" id="fQuiz"> <span>Add a quiz about <span id="quizWho"></span> (optional)</span></label><div id="quizBox"><p>Write one to three questions. Pick the dot beside each right answer.</p><div id="quizEdit"></div><p class="hint" id="quizHint"></p></div></div>
+    <div data-tab="title"><h3>Say it your way</h3><div class="pill" id="titles"></div><label for="fTitle">Or write your own</label><input class="f" id="fTitle" maxlength="60"><h3>Lettering</h3><div class="pill" id="fonts"></div></div>
+  </div>
+  <div id="step3" hidden><p>Send it to one person who loves a group chat. They'll do the rest.</p><div class="sharebox"></div></div>
+  <div class="between foot"><button class="soft" id="back">Back</button><button class="btn" id="next">Next</button></div>
+</aside>
 
-<dialog id="login" aria-labelledby="loginT">
-  <form id="loginForm">
-    <h2 id="loginT">Host sign-in</h2>
-    <label for="email">Email</label><input class="field" id="email" type="email" required autocomplete="username">
-    <label for="pw">Password</label><input class="field" id="pw" type="password" required autocomplete="current-password">
-    <p class="err" id="loginErr" role="alert"></p>
-    <button class="btn go">Sign in</button>
-  </form>
-</dialog>
-<script src="config.js"></script>
-<script type="module" src="app.js"></script>
-</body>
-</html>
+<dialog id="wish" class="paper" aria-labelledby="wishT"><form id="wishForm" novalidate>
+  <div class="between"><h2 id="wishT">Leave a wish</h2><button type="button" class="soft" data-close>Close</button></div>
+  <div class="tabs" id="wKind"></div>
+  <div class="wishgrid"><div><div id="preview"></div></div><div>
+    <div id="wDraw" hidden><canvas id="pad" width="640" height="440" role="img" aria-label="Drawing area. Prefer not to draw? Use the Drop a stamp for me button."></canvas><div class="sw" id="wPens"></div><div class="pill" id="wTools"></div><div class="pill"><button type="button" id="wUndo">Undo</button><button type="button" id="wDrop">Drop a stamp for me</button></div></div>
+    <div id="wSongBox" hidden><label for="wSong">Song name</label><input class="f" id="wSong" maxlength="80"><label for="wLink">Link (optional)</label><input class="f" id="wLink" type="url" placeholder="https://"></div>
+    <div id="wWhenBox" hidden><label for="wWhen">When was it?</label><input class="f" id="wWhen" maxlength="40" placeholder="Summer 2019"></div>
+    <label for="wMsg" id="wMsgL">Your wish</label><textarea class="f" id="wMsg" rows="3" maxlength="300"></textarea>
+    <div class="ideas"><button type="button" class="soft" id="idea">Give me an idea</button><span id="ideaText"></span></div>
+    <label for="wName">Your name</label><input class="f" id="wName" maxlength="40" autocomplete="given-name">
+    <h3>Add your treat to the cake</h3><div class="pics" id="wTreat"></div>
+    <label class="check"><input type="checkbox" id="wCap"> Time capsule: lock it until next year</label>
+    <details><summary>Dress it up</summary><h3>Paper</h3><div class="sw" id="wPaper"></div><h3>Shape</h3><div class="pill" id="wShape"></div><h3>Tape</h3><div class="pill" id="wTape"></div><h3>Stickers (up to 3)</h3><div class="pics" id="wStick"></div></details>
+  </div></div>
+  <p class="hint" id="wishHint"></p><p class="err" id="wErr" role="alert"></p><div class="row end"><button class="btn">Seal it and send</button></div>
+</form></dialog>
+
+<dialog id="sent" class="paper" aria-labelledby="sentT"><h2 id="sentT">Sealed!</h2><p id="sentP"></p><div class="stack"><button class="btn" id="invite">Invite another friend</button><button class="btn alt" id="mine">Make my own birthday wall</button><button class="soft" data-close>Back to the wall</button></div></dialog>
+<dialog id="share" class="paper" aria-labelledby="shareT"><div class="between"><h2 id="shareT">Share the wall</h2><button class="soft" data-close>Close</button></div><div class="sharebox"></div></dialog>
+<dialog id="keep" class="paper" aria-labelledby="keepT"><div class="between"><h2 id="keepT">Keep it forever</h2><button class="soft" data-close>Close</button></div><p>Your print window opens. Choose "Save as PDF" there, or print it.</p><div class="stack"><button class="btn" id="printPub">Wishes on the wall</button><button class="btn alt" id="printAll">Everything, private ones too</button></div></dialog>
+<dialog id="award" class="paper" aria-labelledby="awardT"><div class="between"><h2 id="awardT">Give an award</h2><button class="soft" data-close>Close</button></div><p id="awardP"></p><div class="pill" id="awards"></div><label for="awardOwn" style="margin-top:1rem">Or invent one</label><input class="f" id="awardOwn" maxlength="26" placeholder="Worst singer, best friend"><div class="row end"><button class="soft" id="awardNone">No award</button><button class="btn" id="awardOk">Pin it on</button></div></dialog>
+<dialog id="cardDlg" class="paper" aria-labelledby="cardT"><div class="between"><h2 id="cardT"></h2><button class="soft" data-close>Close</button></div><div id="cardMsg"><label for="thanks">Your message</label><textarea class="f" id="thanks" rows="2" maxlength="120"></textarea></div><canvas id="cardCv" role="img"></canvas><div class="between" id="slideNav"><button class="soft" id="slideBack">Back</button><span id="slideN" role="status"></span><button class="soft" id="slideNext">Next</button></div><button class="btn wide" id="cardShare">Share image</button></dialog>
+<dialog id="quiz" class="paper" aria-labelledby="quizT"><div class="between"><h2 id="quizT"></h2><button class="soft" data-close>Close</button></div><div id="quizBody"></div></dialog>
+<dialog id="opener" aria-label="Open your wishes"><div class="between"><span id="count"></span><button class="soft" data-close>Finish later</button></div><div id="stage"></div></dialog>
+<dialog id="curtain" aria-labelledby="curT"><div></div><div></div><section><h1 id="curT"></h1><button class="btn" id="curB">Open my wall</button></section></dialog>
+<dialog id="auth" class="paper" aria-labelledby="authT"><div class="between"><h2 id="authT"></h2><button class="soft" data-close>Close</button></div><p id="authP"></p>
+<form id="authForm"><div id="authE"><label for="email">Email</label><input class="f" id="email" type="email" autocomplete="email" required></div><div id="authW"><label for="pw">Password</label><input class="f" id="pw" type="password" minlength="8" required></div><p class="err" id="authErr" role="alert"></p><button class="btn wide" id="authGo"></button></form><div class="row mid" id="authAlt"></div></dialog>
+<dialog id="account" class="paper" aria-labelledby="accT"><div class="between"><h2 id="accT">Your account</h2><button class="soft" data-close>Close</button></div><p id="accE"></p><div class="stack"><button class="btn" id="signOut">Sign out</button><button class="soft" id="delAcc">Delete my account and walls</button></div></dialog>
+<dialog id="sure" class="paper" aria-labelledby="sureT"><h2 id="sureT"></h2><p id="sureP"></p><div class="row end"><button class="soft" data-close>Cancel</button><button class="btn" id="sureB"></button></div></dialog>
+<dialog id="reportDlg" class="paper" aria-labelledby="repT"><form id="reportForm"><h2 id="repT">Report this wall</h2><label for="repW" style="margin-top:1rem">What's wrong?</label><textarea class="f" id="repW" rows="3" maxlength="500" required></textarea><div class="row end"><button type="button" class="soft" data-close>Cancel</button><button class="btn">Send report</button></div></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script src="config.js"></script><script src="art.js"></script><script src="app.js"></script></body></html>

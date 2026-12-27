@@ -39,7 +39,8 @@ insert into r (what, ok) select 'another user cannot edit or delete', pg_temp.fa
 insert into r (what, ok) select 'birthday link fails early and hides the name', pg_temp.fails(format('select public.claim_wall(%L)', pg_temp.k('claim'))) and public.claim_info(pg_temp.k('claim'))->>'name' is null;
 reset role; update public.walls set opens_at = now() - interval '1 hour' where slug in (pg_temp.k('self'), pg_temp.k('sur'));
 set local role authenticated;
-insert into r (what, ok) select 'birthday link works on the day', public.claim_wall(pg_temp.k('claim')) = pg_temp.k('sur') and (public.get_wall(pg_temp.k('sur'))->>'owner')::boolean;
+insert into v select 'claimed', public.claim_wall(pg_temp.k('claim'));
+insert into r (what, ok) select 'birthday link works on the day', pg_temp.k('claimed') = pg_temp.k('sur') and (public.get_wall(pg_temp.k('sur'))->>'owner')::boolean;
 insert into r (what, ok) select 'birthday link works once', pg_temp.fails(format('select public.claim_wall(%L)', pg_temp.k('claim')));
 insert into r (what, ok) select 'capsule still sealed on the day', public.get_wall(pg_temp.k('sur'))::text not like '%CAPSULE%';
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}', true);
@@ -51,7 +52,8 @@ set local role authenticated; select set_config('request.jwt.claims', '{"sub":"0
 select public.set_wish(pg_temp.k('w1')::uuid, true, true, 'Funniest');
 set local role anon; select set_config('request.jwt.claims', '{}', true);
 insert into r (what, ok) select 'published wish shows to friends', public.get_wall(pg_temp.k('self'))::text like '%SECRET%';
-insert into r (what, ok) select 'author can take a wish back', not pg_temp.fails(format('select public.delete_wish(%L, ''00000000-0000-4000-8000-0000000000f1'')', pg_temp.k('w1'))) and public.get_wall(pg_temp.k('self'))->>'total' = '0';
+select public.delete_wish(pg_temp.k('w1')::uuid, '00000000-0000-4000-8000-0000000000f1');
+insert into r (what, ok) select 'author can take a wish back', public.get_wall(pg_temp.k('self'))->>'total' = '0';
 set local role authenticated; select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}', true);
 select public.delete_account(); set local role anon;
 insert into r (what, ok) select 'deleting an account deletes its walls', public.get_wall(pg_temp.k('self')) is null;

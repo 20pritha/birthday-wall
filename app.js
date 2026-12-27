@@ -1,448 +1,440 @@
-const C = window.WALL, $ = id => document.getElementById(id);
-const live = !!(C.supabaseUrl && C.supabaseKey);
-const INK = "#111111";
-const INKS = [["Black", INK], ["Red", "#ff3b3b"], ["Orange", "#ff9500"], ["Yellow", "#ffd91a"], ["Green", "#16a34a"], ["Blue", "#1746ff"], ["Pink", "#ff7ac6"], ["White", "#ffffff"]];
-const COLORS = [["Yellow", "#ffd91a"], ["Pink", "#ff9ed2"], ["Sky", "#7fd3ff"], ["Lime", "#c6f24e"], ["Orange", "#ffab5e"], ["Lilac", "#c9b3ff"], ["White", "#ffffff"], ["Coral", "#ff8a80"]];
-const PATTERNS = ["Plain", "Dots", "Stripes", "Checks", "Grid", "Confetti"];
-const FRAMES = ["Square", "Round", "Leaf", "Speech bubble"];
-const FONTS = ["Clean", "Handwritten", "Pixel", "Chunky"];
-const REACTIONS = [["❤️", "Love"], ["😂", "Funny"], ["🎉", "Party"], ["😭", "Crying"], ["🔥", "Fire"]];
-const SIZES = [["Thin", 5], ["Medium", 12], ["Thick", 26]];
-const ring = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-const STAMPS = {
-  heart: "M50 90L14 52C-6 28 22 2 50 30C78 2 106 28 86 52Z",
-  star: "M50 5L61 38H96L68 59L79 93L50 72L21 93L32 59L4 38H39Z",
-  balloon: "M50 76C42 84 58 88 50 98M50 6C80 6 86 34 74 52C68 62 58 68 50 70C42 68 32 62 26 52C14 34 20 6 50 6ZM44 78L50 69L56 78Z",
-  cake: "M10 54H90V92H10ZM24 34H76V54H24ZM46 16H54V34H46ZM50 2L55 11L50 16L45 11Z",
-  gift: "M14 42H86V92H14ZM8 26H92V44H8ZM43 26H57V92H43ZM50 26L28 8L24 24ZM50 26L72 8L76 24Z",
-  hat: "M50 14L84 90H16ZM39 39L67 52M29 61L77 74" + ring(50, 10, 8),
-  flower: ring(50, 24, 17) + ring(75, 42, 17) + ring(66, 71, 17) + ring(34, 71, 17) + ring(25, 42, 17) + ring(50, 50, 14),
-  bolt: "M58 4L18 56H46L38 96L82 40H54Z"
+const $ = id => document.getElementById(id), DRAFT = "wall-draft", HOME = location.origin + location.pathname;
+const mk = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const isDay = () => S.open, locked = w => !!w.sealed;
+const any = l => l[Math.floor(Math.random() * l.length)], svg = (body, box = "0 0 100 100") => `<svg viewBox="${box}" aria-hidden="true">${body}</svg>`;
+const PAPERS = { yellow: ["Yellow", "#ffe27d"], lined: ["Lined", "#ffffff"], graph: ["Graph", "#ffffff"], mint: ["Mint", "#c4ead2"], rose: ["Rose", "#ffd0da"], sky: ["Sky", "#cbe6f7"], lilac: ["Lilac", "#e2d6f7"], kraft: ["Kraft", "#d9b182"] };
+const FONTS = { round: ["Bouncy", "Grandstander", 800], script: ["Script", "Pacifico", 400], retro: ["Retro", "Shrikhand", 400], chunky: ["Chunky", "Chango", 400], pixel: ["Pixel", "Pixelify Sans", 600], hand: ["Handwritten", "Reenie Beanie", 400] };
+const THEMES = {
+  berry: ["Berry Hearts", ["berry", "hearts", "soft", 1, "flags"], ["strawberry", "cream", "hearts"], "round"], teddy: ["Teddy Picnic", ["butter", "teddies", "bright", 1, "flags"], ["vanilla", "pink", "berries"], "round"],
+  night: ["Starry Night", ["night", "stars", "bright", 0, "lights"], ["blueberry", "cream", "stars"], "script"], maple: ["Autumn Maple", ["kraft", "maple", "bright", 1, "maple"], ["chocolate", "butter", "cherries"], "retro"],
+  bloom: ["Garden Party", ["garden", "flowers", "bright", 1, "lights"], ["matcha", "cream", "flowers"], "script"], sky: ["Balloon Sky", ["sky", "balloons", "bright", 2, "balloons"], ["vanilla", "blue", "stars"], "chunky"],
+  retro: ["Retro Diner", ["cherry", "stripes", "soft", 1, "stars"], ["velvet", "cream", "cherries"], "retro"], snow: ["Snowy Woods", ["mint", "trees", "soft", 1, "lights"], ["chocolate", "mint", "berries"], "hand"], bunny: ["Bunny Hop", ["lilac", "bunnies", "soft", 1, "hearts"], ["strawberry", "pink", "flowers"], "round"]
 };
-const SHAPES = { line: "M10 90L90 10", oval: ring(50, 50, 42), box: "M10 14H90V86H10Z", tri: "M50 10L92 88H8Z" };
-const paths = Object.fromEntries(Object.entries(STAMPS).map(([k, d]) => [k, new Path2D(d)]));
-const BOARD_W = 2360, CARD_W = 260, MAX_DOODLE = 40000;
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-let toastTimer;
-function toast(t) { $("toast").textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").textContent = "", 4000); }
+const TITLES = ["Happy birthday, {name}!", "It's {name} Day", "¡Feliz cumpleaños, {name}!", "Joyeux anniversaire, {name} !", "जन्मदिन मुबारक, {name}!", "Selamat ulang tahun, {name}!", "Feliz aniversário, {name}!"];
+const KINDS = { note: "Note", doodle: "Doodle", song: "Song", memory: "Memory", coupon: "Coupon" };
+const IDEAS = { note: ["The first thing I noticed about you was…", "This year, I dare you to…", "You make life better by…", "Nobody else would ever…"], doodle: ["Draw us as animals", "Draw their dream cake", "Draw their portrait in ten seconds"], song: ["This song is so you because…", "Every time this plays I think of…"], memory: ["Remember when we got completely lost and…", "I still laugh about the time…", "The day I knew we'd be friends…"], coupon: ["Good for one dinner on me", "Good for one airport pickup, no complaints", "Good for one rant, any length"] };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const soon = () => { const d = new Date(); d.setDate(d.getDate() + 12); return iso(d); };
+const own = (o, k, d) => typeof k === "string" && Object.hasOwn(o, k) ? k : d, str = (v, n) => typeof v === "string" ? v.slice(0, n) : "", num = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+const hue = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: false, qs: [0, 1, 2].map(() => ({ q: "", a: ["", "", ""], r: 0 })) });
+const blankWall = kind => ({ kind, name: "", date: soon(), age: "", showAge: true, title: TITLES[0], font: "round", theme: "berry", mood: "sweet",
+  look: { color: "berry", pattern: "hearts", mode: "soft", size: 1, hang: "flags" }, cake: { flavour: "strawberry", icing: "cream", topping: "hearts", tiers: 1, sprinkles: true },
+  me: { skin: 2, hair: "short", hairColor: 0, outfit: "#ffc933", clothes: "tee", pet: "none", extras: ["hat"], nick: "", facts: ["", "", ""], sign: false }, quiz: NO_QUIZ() });
+const emptyWish = o => ({ id: "", n: "", kind: "note", m: "", paper: "yellow", shape: "straight", tape: "stripe", stickers: [], h: 0, opened: false, pub: false, art: [], song: "", link: "", when: "", treat: "candle", capsule: false, award: "", ...o });
 
-/* ---------- Doodles: a list of small drawing steps, not an image ---------- */
-function drawStep(g, s, t = 1) {
-  g.save();
-  g.lineCap = g.lineJoin = "round";
-  g.strokeStyle = g.fillStyle = INKS[s.c]?.[1] ?? INK;
-  g.lineWidth = s.w;
-  if (s.t === "pen" || s.t === "rub") {
-    if (s.t === "rub") g.globalCompositeOperation = "destination-out";
-    const n = Math.max(1, Math.ceil(s.p.length / 2 * t));
-    g.beginPath(); g.moveTo(s.p[0], s.p[1]); g.lineTo(s.p[0], s.p[1]);
-    for (let i = 1; i < n; i++) g.lineTo(s.p[i * 2], s.p[i * 2 + 1]);
-    g.stroke();
-  } else if (s.t === "stamp") {
-    const k = Math.max(.01, s.r / 50 * t);
-    g.translate(s.x, s.y); g.scale(k, k); g.translate(-50, -50);
-    g.fill(paths[s.k]); g.strokeStyle = INK; g.lineWidth = 5; g.stroke(paths[s.k]);
-  } else {
-    const X = s.x + (s.X - s.x) * t, Y = s.y + (s.Y - s.y) * t;
-    g.beginPath();
-    if (s.t === "line") { g.moveTo(s.x, s.y); g.lineTo(X, Y); }
-    if (s.t === "box") g.rect(s.x, s.y, X - s.x, Y - s.y);
-    if (s.t === "oval") g.ellipse((s.x + X) / 2, (s.y + Y) / 2, Math.abs(X - s.x) / 2, Math.abs(Y - s.y) / 2, 0, 0, 7);
-    if (s.t === "tri") { g.moveTo((s.x + X) / 2, s.y); g.lineTo(X, Y); g.lineTo(s.x, Y); g.closePath(); }
-    if (s.f && s.t !== "line") { g.fill(); g.strokeStyle = INK; }
-    g.stroke();
-  }
-  g.restore();
+/* Walls and wishes come from strangers. Keep only values the drawings know. */
+function cleanWall(r) {
+  const d = blankWall("self"), x = r.design || {}, l = x.look || {}, c = x.cake || {}, m = x.me || {}, q = r.quiz || {};
+  const quiz = NO_QUIZ(); quiz.on = q.on === true; if (Array.isArray(q.qs)) quiz.qs = r.owner ? quiz.qs.map((z, i) => ({ q: str(q.qs[i]?.q, 80), a: [0, 1, 2].map(j => str(q.qs[i]?.a?.[j], 40)), r: num(q.qs[i]?.r, 0, 2, 0) })) : q.qs.slice(0, 3).map(z => ({ q: str(z?.q, 80), a: [0, 1, 2].map(j => str(z?.a?.[j], 40)) }));
+  return { kind: r.kind, name: str(r.name, 30), date: r.date, age: r.age ? String(r.age) : "", showAge: x.showAge !== false, title: str(x.title, 60) || d.title, font: own(FONTS, x.font, "round"), theme: own(THEMES, x.theme, ""), mood: own(MOODS, x.mood, "sweet"), quiz,
+    look: { color: own(COLORS, l.color, "") || hue(l.color, "berry"), pattern: own(PIC, l.pattern, "") || own(PLAIN, l.pattern, "hearts"), mode: l.mode === "bright" ? "bright" : "soft", size: num(l.size, 0, 2, 1), hang: ["lights", "none"].includes(l.hang) ? l.hang : own(PIC, l.hang, "flags") },
+    cake: { flavour: own(FLAVOURS, c.flavour, "vanilla"), icing: own(ICINGS, c.icing, "cream"), topping: own(TOPPINGS, c.topping, "none"), tiers: num(c.tiers, 1, 3, 1), sprinkles: c.sprinkles === true },
+    me: { skin: num(m.skin, 0, SKINS.length - 1, 2), hair: own(HAIRS, m.hair, "short"), hairColor: num(m.hairColor, 0, HAIRCOLORS.length - 1, 0), outfit: hue(m.outfit, "#ffc933"), clothes: own(CLOTHES, m.clothes, "tee"), pet: own(PETS, m.pet, "none"), extras: (Array.isArray(m.extras) ? m.extras : []).filter(e => own(EXTRAS, e, "")), nick: str(m.nick, 24), facts: [0, 1, 2].map(i => str(m.facts?.[i], 32)), sign: m.sign === true } };
 }
-function paint(cv, steps) { const g = cv.getContext("2d"); g.clearRect(0, 0, 800, 600); steps.forEach(s => drawStep(g, s)); }
-// Cards come from other people, so keep only steps that are well formed.
-function cleanSteps(a) {
-  if (!Array.isArray(a)) return [];
-  const num = v => Number.isFinite(v) && Math.abs(v) <= 5000;
-  return a.slice(0, 2000).filter(s => {
-    if (!s || typeof s !== "object" || !INKS[s.c]) return false;
-    if (s.t === "pen" || s.t === "rub") return num(s.w) && Array.isArray(s.p) && s.p.length >= 2 && s.p.length % 2 === 0 && s.p.every(num);
-    if (s.t === "stamp") return Object.hasOwn(STAMPS, s.k) && [s.x, s.y, s.r].every(num);
-    return Object.hasOwn(SHAPES, s.t) && [s.x, s.y, s.X, s.Y, s.w].every(num);
-  });
+function cleanArt(a) {
+  const ok = v => Number.isFinite(v) && Math.abs(v) < 3000;
+  return (Array.isArray(a) ? a : []).slice(0, 1500).filter(s => s && num(s.c, 0, PENS.length - 1, -1) >= 0 && (Array.isArray(s.p) ? s.p.length > 1 && s.p.every(ok) && ok(s.w) : own(STAMPS, s.k, "") && ok(s.x) && ok(s.y) && ok(s.r)));
 }
-const playing = new WeakMap();
-function stopReplay(cv) { cancelAnimationFrame(playing.get(cv)); playing.delete(cv); }
-function replay(cv, steps) {
-  stopReplay(cv);
-  if (!steps.length) return;
-  const g = cv.getContext("2d");
-  const cost = steps.map(s => s.p ? 80 + s.p.length * 6 : 220);
-  const total = cost.reduce((a, b) => a + b, 0), speed = Math.max(1, total / 5000);
-  let start = null;
-  const tick = now => {
-    start ??= now;
-    let left = (now - start) * speed;
-    g.clearRect(0, 0, 800, 600);
-    for (let i = 0; i < steps.length && left > 0; i++) { drawStep(g, steps[i], Math.min(1, left / cost[i])); left -= cost[i]; }
-    if ((now - start) * speed < total) playing.set(cv, requestAnimationFrame(tick));
-    else { playing.delete(cv); paint(cv, steps); }
-  };
-  playing.set(cv, requestAnimationFrame(tick));
-}
+const cleanWish = w => emptyWish({ id: w.id, n: str(w.n, 40), paper: own(PAPERS, w.paper, "yellow"), capsule: w.capsule === true, sealed: w.sealed === true, kind: own(KINDS, w.kind, "note"), m: str(w.m, 300), shape: str(w.shape, 20), tape: own({ stripe: 1, dots: 1, plain: 1 }, w.tape, "stripe"),
+  stickers: (Array.isArray(w.stickers) ? w.stickers : []).filter(k => own(PIC, k, "")).slice(0, 3), art: cleanArt(w.art), song: str(w.song, 80), link: str(w.link, 500), when: str(w.when, 40), opened: w.opened === true, pub: w.pub === true, award: str(w.award, 26), h: num(w.h, 0, 1e6, 0), me: hearts.includes(w.id) });
 
-/* ---------- Storage: this browser in preview, Supabase when live ---------- */
-let sb = null, host = false;
-const tokens = read("wall-tokens", {}), mine = read("wall-reacts", {});
-let device = read("wall-device", null);
-if (!device) save("wall-device", device = crypto.randomUUID());
+/* ---------- Server ---------- */
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const sb = supabase.createClient(SITE.url, SITE.key);
 const rpc = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
-const local = () => read("wall-cards", []);
-const patchLocal = (id, fn) => save("wall-cards", local().map(c => c.id === id ? fn(c) : c));
-const store = live ? {
-  state: () => rpc("wall_state"),
-  async cards(ids) { const out = []; for (let i = 0; i < ids.length; i += 50) out.push(...await rpc("wall_cards", { p_ids: ids.slice(i, i + 50) })); return out; },
-  add: (card, token) => rpc("add_card", { p_card: card, p_token: token }),
-  async move(id, x, y) { if (!await rpc("move_card", { p_id: id, p_token: tokens[id] ?? null, p_x: x, p_y: y })) throw new Error("not allowed"); },
-  async del(id) { if (!await rpc("delete_card", { p_id: id, p_token: tokens[id] ?? null })) throw new Error("not allowed"); },
-  react: (id, e, on) => rpc("react", { p_id: id, p_emoji: e, p_device: device, p_on: on })
-} : {
-  state: async () => local().map(c => ({ id: c.id, x: c.x, y: c.y, r: c.r })),
-  cards: async ids => local().filter(c => ids.includes(c.id)),
-  async add(card) { const id = crypto.randomUUID(); save("wall-cards", [...local(), { ...card, id, r: [0, 0, 0, 0, 0] }]); return id; },
-  async move(id, x, y) { patchLocal(id, c => ({ ...c, x, y })); },
-  async del(id) { save("wall-cards", local().filter(c => c.id !== id)); },
-  async react(id, e, on) { patchLocal(id, c => ({ ...c, r: c.r.map((n, i) => i === e ? Math.max(0, n + (on ? 1 : -1)) : n) })); }
+const WHY = { sign_in: "Sign in first.", too_many_walls: "You've reached 20 walls. Delete one to make another.", bad_date: "Pick a birthday within the next year.", date_locked: "The date is locked once wishes arrive, so nobody can peek early.", wall_full: "This wall is full.", slow_down: "Lots of wishes are arriving at once. Try again in a minute.", no_wall: "This wall no longer exists.", quiz_changed: "The quiz just changed. Refresh and try again.", bad_link: "This birthday link no longer works.", own_wall: "You made this wall. The link is for the birthday person." };
+const why = e => { console.error(e); return WHY[e?.message] || "That didn't work. Check your connection and try again."; };
+let device = read("wall-device", null); if (!device) save("wall-device", device = crypto.randomUUID());
+const hearts = read("wall-hearts", []), tokens = read("wall-tokens", {});
+let user = null, busy = 0;
+let S = { slug: "", wall: blankWall("self"), wishes: [], scores: [], treats: [], total: 0, open: false, later: false, owner: false, claimed: false };
+let screen = "start", step = 1, tab = "wall", printing = false;
+const toServer = w => { const { kind, name, date, age, quiz, ...design } = w; return { kind, name: name.trim(), date, age: age ? +age : null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, quiz, design }; };
+let saveTimer = null;
+async function saveNow() {
+  clearTimeout(saveTimer); saveTimer = null; if (!S.slug || !S.owner || !S.wall.name.trim() || !S.wall.date) return; busy++;
+  try { await rpc("update_wall", { p_slug: S.slug, p: toServer(S.wall) }); } catch (e) { toast(why(e)); } finally { busy--; }
+}
+addEventListener("visibilitychange", () => { if (document.hidden && saveTimer) saveNow(); });
+const persist = () => { if (!document.body.classList.contains("setup")) return; if (S.slug) { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 800); } else save(DRAFT, S.wall); };
+let tt; const toast = t => { $("toast").textContent = t; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 3200); };
+const nameOf = () => S.wall.name.trim() || "you";
+const titleText = () => S.wall.title.replaceAll("{name}", S.wall.name.trim() || "…");
+const dateOf = () => { const [y, m, d] = (S.wall.date || soon()).split("-").map(Number); return new Date(y, m - 1, d); };
+const niceDate = (plus = 0) => { const d = dateOf(); d.setFullYear(d.getFullYear() + plus); return d.toLocaleDateString(undefined, { day: "numeric", month: "long", ...(plus && { year: "numeric" }) }); };
+const slug = () => S.slug || "party", wallLink = () => `${HOME}?w=${S.slug}`;
+function daysLeft() { const n = new Date(); return Math.max(0, Math.round((dateOf() - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5)); }
+function starSign() { const d = dateOf(), k = (d.getMonth() + 1) * 100 + d.getDate(); return ([[119, "Capricorn"], [218, "Aquarius"], [320, "Pisces"], [419, "Aries"], [520, "Taurus"], [620, "Gemini"], [722, "Cancer"], [822, "Leo"], [922, "Virgo"], [1022, "Libra"], [1121, "Scorpio"], [1221, "Sagittarius"]].find(([m]) => k <= m) || [0, "Capricorn"])[1]; }
+function confetti(n = 80) { n *= { calm: 0, party: 2 }[S.wall.mood] ?? 1; const [, , a, b, c] = palette(S.wall.look); for (let i = 0; i < n; i++) { const e = mk("i", "", "bit"); e.style.cssText = `left:${Math.random() * 100}vw;background:${[a, b, c, "#fff"][i % 4]};animation-delay:${Math.random() * .7}s;--x:${Math.random() * 160 - 80}px`; e.onanimationend = () => e.remove(); (document.querySelector("dialog[open]") || document.body).append(e); } }
+
+/* Buttons that act as a choice. Built once, then only their pressed state changes. */
+const syncs = [];
+function group(id, items, get, set, draw, after = change) {
+  const bs = items.map(([v, label]) => { const b = mk("button", draw ? "" : label); b.type = "button"; if (draw) { draw(b, v, label); if (!b.textContent) { b.setAttribute("aria-label", label); b.title = label; } } b.onclick = () => { set(v); after(); }; $(id).append(b); return [b, v]; });
+  const f = () => bs.forEach(([b, v]) => b.setAttribute("aria-pressed", [].concat(get()).includes(v))); syncs.push(f); return bs;
+}
+const named = o => Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]);
+const swatch = c => (b, v) => b.style.background = c(v);
+const toggle = (list, v, max = 9) => list.includes(v) ? list.filter(x => x !== v) : [...list, v].slice(-max);
+
+/* Notes */
+function noteEl(w, opts = {}) {
+  const n = mk("article", "", "note"), sheet = mk("div", "", "sheet"), tape = mk("i", "", "tape");
+  tape.style.setProperty("--t", { stripe: "var(--b)", dots: "var(--c)", plain: "var(--a)" }[w.tape]);
+  if (w.tape === "dots") tape.style.setProperty("--tp", "radial-gradient(#fffb 2.5px,#fff0 3px) 0 0/12px 12px"); if (w.tape === "plain") tape.style.setProperty("--tp", "linear-gradient(#fff3,#fff3)");
+  sheet.dataset.p = w.paper; sheet.dataset.s = w.shape; sheet.style.setProperty("--p", PAPERS[w.paper][1]);
+  if (w.award) { const a = mk("p", "", "ribbon"); a.innerHTML = svg(PIC.stars[1]("#c8452b")); a.append(w.award); sheet.append(a); }
+  if (w.kind === "doodle" && w.art?.length) { const b = mk("button", "", "art"), cv = mk("canvas"); b.type = "button"; cv.width = 640; cv.height = 440; paintDoodle(cv, w.art); b.setAttribute("aria-label", "Replay doodle"); b.title = "Tap to replay"; b.onclick = () => replay(cv, w.art); b.append(cv); sheet.append(b); }
+  if (w.kind === "song" && w.song) sheet.append(mk("p", "♪ " + w.song, "big"));
+  if (w.kind === "memory") sheet.append(mk("p", w.when || "A memory", "big")); if (w.kind === "coupon") sheet.append(mk("p", "Birthday coupon", "big"));
+  if (w.m) sheet.append(mk("p", w.m));
+  if (w.kind === "song" && /^https:\/\//.test(w.link || "")) { const a = mk("a", "Listen"); a.href = w.link; a.target = "_blank"; a.rel = "noopener noreferrer"; sheet.append(a, mk("br")); }
+  const by = mk("div", "", "by"); by.append(mk("b", w.n || "Your name"));
+  if (opts.heart) { const h = mk("button", "", "heart"), show = () => { h.textContent = "♥ " + w.h; h.setAttribute("aria-pressed", !!w.me); h.setAttribute("aria-label", `Love this, ${w.h}`); }; show();
+    const flip = () => { w.me = !w.me; w.h += w.me ? 1 : -1; const i = hearts.indexOf(w.id); if (w.me) hearts.push(w.id); else if (i >= 0) hearts.splice(i, 1); save("wall-hearts", hearts); show(); };
+    h.onclick = async () => { flip(); h.disabled = true; try { await rpc("heart", { p_id: w.id, p_device: device, p_on: w.me }); } catch (e) { flip(); toast(why(e)); } h.disabled = false; }; by.append(h); }
+  sheet.append(by);
+  if (opts.manage) { if (!w.pub) n.classList.add("priv"); const v = mk("button", w.pub ? "On the wall. Make private" : "Private. Put on the wall", "vis"); v.onclick = () => setWish(w, { pub: !w.pub }); sheet.append(v); if (isDay()) { const a = mk("button", w.award ? "Change award" : "Give an award", "vis"); a.style.cssText = "background:#ffe27d;color:var(--ink)"; a.onclick = () => openAward(w); sheet.append(a); } const x = mk("button", "Delete this wish", "minor"); x.onclick = () => removeWish(w); sheet.append(x); }
+  else if (opts.heart && w.award) { const a = mk("button", "Share this award", "vis"); a.onclick = () => shareAward(w); sheet.append(a); }
+  n.append(tape, sheet);
+  const [, , a, b, c] = palette(S.wall.look); w.stickers.slice(0, 3).forEach((k, i) => { const s = mk("span", "", "stk s" + i); s.innerHTML = svg(PIC[k][1]([a, c, b][i], "#ffd35c", "#fff", "#fff")); n.append(s); });
+  return n;
+}
+async function setWish(w, to) { const old = { opened: w.opened, pub: w.pub, award: w.award }; Object.assign(w, to); wallView(); busy++; try { await rpc("set_wish", { p_id: w.id, p_opened: w.opened, p_pub: w.pub, p_award: w.award || null }); return true; } catch (e) { Object.assign(w, old); wallView(); toast(why(e)); return false; } finally { busy--; } }
+function removeWish(w) { const mine = !S.owner; ask(mine ? "Take back your wish?" : "Delete this wish?", mine ? "It disappears from the wall for good." : `${w.n}'s wish will be gone for good.`, mine ? "Take it back" : "Delete it", async () => { await rpc("delete_wish", { p_id: w.id, p_token: tokens[w.id] ?? null }); delete tokens[w.id]; save("wall-tokens", tokens); await loadWall(); }); }
+function ask(title, text, label, act) { $("sureT").textContent = title; $("sureP").textContent = text; $("sureB").textContent = label; $("sureB").onclick = async () => { $("sureB").disabled = true; try { await act(); $("sure").close(); } catch (e) { toast(why(e)); } $("sureB").disabled = false; }; $("sure").showModal(); }
+function envEl(w, tag = "div") { const e = mk(tag, "", "env"); if (w.capsule && isDay()) { e.classList.add("lock"); e.dataset.when = niceDate(1); } e.style.setProperty("--p", PAPERS[w.paper][1] === "#ffffff" ? "#fdf3e4" : PAPERS[w.paper][1]); const i = mk("i"); i.innerHTML = svg(PIC.hearts[1]("#fff")); e.append(i, mk("span", `From ${w.n}`)); return e; }
+
+/* Drawing the page */
+function myCake() { const c = S.wall.cake, t = S.treats; return cakeSvg({ ...c, tiers: Math.max(c.tiers, t.length >= 10 ? 3 : t.length >= 5 ? 2 : 1) }, S.wall.age, S.wall.showAge, t); }
+const MOODS = {
+  sweet: ["Sweet", "Leave a wish", "They'd love to hear from you", ["The first thing I noticed about you was…", "You make life better by…", "Thank you for the time you…"]],
+  funny: ["Funny", "Roast them gently", "Be nice. Ish.", ["Nobody else would ever…", "I have photo evidence that you…", "This year, please stop…"]],
+  party: ["Party", "Join the party", "The louder the better", ["This year, I dare you to…", "Our next night out will be…", "Your theme song is…"]],
+  calm: ["Calm", "Leave a few kind words", "No rush. Say what you mean.", ["Something I admire in you is…", "I hope this year brings you…", "I feel at home with you when…"]]
 };
+const moodHint = { sweet: "Warm wording and gentle prompts.", funny: "Cheeky wording and teasing prompts.", party: "Dares for prompts and twice the confetti.", calm: "Straight cards, still candles and no confetti." };
+function skin() {
+  const L = S.wall.look, p = palette(L), [uri, w, h] = wallTile(L), k = [.65, 1, 1.5][L.size], root = document.documentElement.style, pg = $("page").style;
+  [["wall", p[1]], ["a", p[2]], ["b", p[3]], ["c", p[4]], ["tile", `url("${uri}")`], ["tz", `${w * k}px ${h * k}px`]].forEach(([n, v]) => root.setProperty("--" + n, v));
+  pg.backgroundImage = `var(--grain),url("${uri}")`; pg.backgroundSize = `220px,${w * k}px ${h * k}px`; pg.backgroundColor = p[1];
+  $("flags").innerHTML = garland(L.hang, p); $("flags").style.height = L.hang === "none" ? "30px" : "";
+  const f = FONTS[S.wall.font]; $("title").style.setProperty("--tf", `"${f[1]}",sans-serif`); $("title").style.setProperty("--tw", f[2]); $("title").textContent = titleText();
+  const c = myCake(); $("cakeArt").innerHTML = svg(c.body, c.box);
+  const m = S.wall.me; $("person").innerHTML = personSvg(m, p[2]); $("person").className = m.pet !== "none" ? "pet" : ""; document.body.classList.toggle("calm", S.wall.mood === "calm"); $("moodHint").textContent = moodHint[S.wall.mood]; $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
+  $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts, m.sign && starSign()].filter(Boolean).map(t => mk("span", t)));
+}
+function wallView() {
+  if (screen === "start") { $("dock").replaceChildren(); return; }
+  const owner = S.owner, draft = !S.slug, maker = owner && S.wall.kind === "surprise" && !S.claimed, name = nameOf(), n = S.total, left = daysLeft();
+  document.body.classList.toggle("owner", owner || draft); $("report").hidden = owner || draft;
+  const today = iso(new Date()) === S.wall.date;
+  $("sub").textContent = !S.open ? `${left} ${left === 1 ? "day" : "days"} to go. ${owner || draft ? "" : MOODS[S.wall.mood][2]}` : S.later ? "One year later" : today ? "Today's the day!" : `Opened on ${niceDate()}`;
+  const st = $("status"); st.replaceChildren(); st.hidden = draft; const goal = [5, 10, 20, 50, 100, 200, 500].find(g => g > n) || 500, waiting = S.wishes.filter(w => !w.opened && !locked(w)).length;
+  if (!S.open) {
+    st.append(mk("strong", n ? `${n} ${n === 1 ? "wish" : "wishes"} sealed so far` : "No wishes yet")); const g = mk("div", "", "goal"), i = mk("i"); i.style.width = n / goal * 100 + "%"; g.append(i);
+    st.append(g, mk("span", !n && !owner ? "Be the first to leave one." : owner ? (maker ? `You can check wishes now. ${name} gets them on ${niceDate()}.` : `No peeking! They open on ${niceDate()}.`) : `${goal - n} more to reach ${goal}. ${name} opens them on ${niceDate()}.`));
+  } else if (owner) st.append(mk("strong", waiting ? `${waiting} ${waiting === 1 ? "wish is" : "wishes are"} waiting for you` : n ? "You've opened every wish" : "No wishes yet"), mk("span", maker ? "Send the birthday link from Share so they can open these themselves." : "You choose which ones everyone can see."), n ? partyRow() : "");
+  else st.append(mk("strong", `${S.wishes.filter(w => w.pub).length} of ${n} wishes are on the wall`), mk("span", `${name} chooses which ones to share.`));
+  if (!owner && S.wall.quiz.on && S.wall.quiz.qs.length && !S.later) { const b = mk("button", `How well do you know ${name}?`, "soft"), d = mk("div", "", "party"); b.onclick = playQuiz; d.append(b); st.append(d); }
+  const list = S.wishes.filter(w => locked(w) ? !printing : S.open && owner && !w.opened ? false : printing === "pub" ? w.pub : true);
+  $("wall").replaceChildren(...list.map((w, i) => {
+    let e = locked(w) ? envEl(w) : noteEl(w, { heart: true, manage: owner }); e.style.setProperty("--r", [-1.6, 1.2, -.7, 1.8, -1.1, .8][i % 6] + "deg");
+    if (!owner && tokens[w.id]) { const b = mk("button", "Take back my wish", "soft"), box = mk("div", "", "envbox"); b.onclick = () => removeWish(w); box.append(e, b); e = box; } return e;
+  }));
+  const btn = (t, f, alt) => { const b = mk("button", t, "btn" + (alt ? " alt" : "")); b.onclick = f; return b; };
+  $("dock").replaceChildren(...(draft ? [btn("Keep editing", () => setup(step))] : owner ? [S.open && !!waiting && btn(`Open ${waiting} ${waiting === 1 ? "wish" : "wishes"}`, openWishes), btn("Personalize", () => personalize("wall"), S.open), btn("Share", openShare, true)] : [btn(MOODS[S.wall.mood][1], () => openWish()), btn("Share", openShare, true)]).filter(Boolean));
+}
+function change() { persist(); skin(); wallView(); syncs.forEach(f => f()); swatches(); steps(); }
+const show = id => ["start", "wallpage", "gone"].forEach(x => $(x).hidden = x !== id);
+function go(s) { screen = s; closeSetup(); show(s === "start" ? "start" : "wallpage"); change(); scrollTo(0, 0); if (s === "start") { document.title = "Birthday Wall"; $("report").hidden = true; myWalls(); } }
+function dead(title, text, label, act) { screen = "start"; show("gone"); $("goneT").textContent = title; $("goneP").textContent = text; $("goneB").textContent = label; $("goneB").onclick = act; wallView(); }
+const goHome = () => { history.replaceState(null, "", HOME); S = { ...S, slug: "", wall: blankWall("self"), wishes: [], scores: [], treats: [], total: 0, open: false, later: false, owner: false, claimed: false }; go("start"); };
+async function loadWall(slug = S.slug, quiet) {
+  let r; try { r = await rpc("get_wall", { p_slug: slug }); } catch (e) { why(e); if (!quiet) dead("The wall didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); return false; }
+  if (!r) { dead("This wall isn't here", "The link may be cut off, or the wall was deleted.", "Make a birthday wall", goHome); return false; }
+  const first = S.slug !== slug; if (first && !document.querySelector("meta[name=robots]")) { const m = mk("meta"); m.name = "robots"; m.content = "noindex"; document.head.append(m); } S = { slug: r.slug, wall: cleanWall(r), wishes: r.wishes.map(cleanWish), scores: r.scores, treats: r.treats.filter(t => own(TREATS, t, "")), total: r.total, open: r.open, later: r.capsulesOpen, owner: r.owner, claimed: r.claimed };
+  screen = r.owner ? "owner" : "friend"; document.title = `${S.wall.name}'s birthday wall`; if (first) go(screen); else change();
+  if (r.owner && r.open && r.total && !read("seen-" + r.slug, false) && (r.kind === "self" || r.claimed)) { $("curT").textContent = `It's your day, ${nameOf()}!`; $("curtain").className = ""; if (!$("curtain").open) $("curtain").showModal(); }
+  return true;
+}
+setInterval(() => { if (S.slug && !document.hidden && !busy && !saveTimer && !document.body.classList.contains("setup") && !document.querySelector("dialog[open]")) loadWall(S.slug, true); }, 30000);
+$("curB").onclick = () => { save("seen-" + S.slug, true); $("curtain").className = "go"; confetti(120); setTimeout(() => $("curtain").close(), 1350); };
+$("curtain").oncancel = () => save("seen-" + S.slug, true);
+$("cake").onclick = () => { const o = $("cake").classList.toggle("out"); $("cakeText").textContent = o ? "Light them again" : "Blow out the candles"; if (o) confetti(); };
 
-/* ---------- The wall ---------- */
-const wall = new Map(); // id -> { node, x, y, busy, counts }
-let view = read("wall-view", null) ?? (innerWidth < 700 ? "list" : "board"), scale = 1, topZ = 1;
+/* Setup in three steps, with the real wall as the live preview */
+function setup(n) { step = n; document.body.classList.add("setup"); $("panel").hidden = false; $("panel").scrollTop = 0; show("wallpage"); if (screen === "start") screen = "owner"; change(); if (n === 3) fillShare(); }
+function personalize(t) { tab = t; setup(2); const p = $("panel"); if (t !== "wall") p.scrollTop = $("tabs").offsetTop - 10; }
+document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => personalize(b.dataset.edit));
+function closeSetup() { if (saveTimer) saveNow(); document.body.classList.remove("setup"); $("panel").hidden = true; }
+function steps() {
+  const self = S.wall.kind === "self"; [1, 2, 3].forEach(i => { $("step" + i).hidden = i !== step; $("dots").children[i - 1].className = i <= step ? "on" : ""; });
+  $("panelT").textContent = ["Whose birthday?", "Make it theirs", "Send it out"][step - 1]; if (step === 2 && self) $("panelT").textContent = "Make it yours";
+  $("lName").textContent = self ? "Your name" : "Their name"; $("back").style.visibility = step === 1 ? "hidden" : ""; $("next").textContent = step === 3 ? "See the wall" : step === 2 && !S.slug ? "Save and get link" : "Next";
+  const fixed = !!S.slug && S.total > 0; $("fDate").disabled = fixed; $("dateHint").textContent = fixed ? "The date is locked because wishes have arrived." : ""; [...$("kind").children].forEach(b => b.disabled = !!S.slug); $("fDate").min = iso(new Date()); { const m = new Date(); m.setFullYear(m.getFullYear() + 1); $("fDate").max = iso(m); }
+  $("quizBox").hidden = !S.wall.quiz.on; $("quizHint").textContent = quizQs().length ? "" : "Friends see the quiz once one question has two answers filled in.";
+  $("sealHint").textContent = self ? `Wishes stay sealed until ${niceDate()}. Not even you can peek.` : `You can check wishes early. On ${niceDate()} you send a secret link, and the wall becomes theirs.`;
+  document.querySelectorAll("[data-tab]").forEach(e => e.hidden = e.dataset.tab !== tab); $("hcT").textContent = ["scarf", "turban"].includes(S.wall.me.hair) ? "Headwear colour" : "Hair colour";
+}
+$("next").onclick = async () => {
+  if (step === 1) { const w = S.wall, max = $("fDate").max; if (!w.name.trim() || !w.date) { toast("Add a name and a birthday first."); return $(w.name.trim() ? "fDate" : "fName").focus(); } if (!$("fDate").disabled && (w.date < iso(new Date()) || w.date > max)) { toast(WHY.bad_date); return $("fDate").focus(); } }
+  if (step === 2 && !S.slug) return createWall(); if (step === 3) return S.slug ? go("owner") : setup(1); setup(step + 1);
+};
+async function createWall() {
+  if (!user) { save("wall-pending", true); return openAuth("up", "One last thing. Your account keeps your wall safe, and your friends won't need one."); }
+  $("next").disabled = true;
+  try { const slug = await rpc("create_wall", { p: toServer(S.wall) }); localStorage.removeItem(DRAFT); localStorage.removeItem("wall-pending"); history.replaceState(null, "", `${HOME}?w=${slug}`); if (await loadWall(slug)) setup(3); } catch (e) { toast(why(e)); } $("next").disabled = false;
+}
+$("back").onclick = () => setup(step - 1); $("panelX").onclick = () => { closeSetup(); wallView(); };
+const begin = kind => { const d = read(DRAFT, null); let w = blankWall(kind); if (d) { try { const { kind: _k, name, date, age, quiz, ...design } = d; w = { ...cleanWall({ kind, name, date, age, quiz, design, owner: true }), kind }; if (!date || date < iso(new Date())) w.date = soon(); } catch { /* unusable draft */ } } S = { ...S, slug: "", wall: w, wishes: [], scores: [], treats: [], total: 0, open: false, later: false, owner: false, claimed: false }; screen = "owner"; setup(1); };
+$("goSelf").onclick = () => begin("self"); $("goSurprise").onclick = () => begin("surprise");
+const W = () => S.wall;
+group("kind", [["self", "It's mine"], ["surprise", "It's a surprise"]], () => W().kind, v => W().kind = v);
+const bind = (id, get, set) => { const e = $(id), box = e.type === "checkbox"; e[box ? "onchange" : "oninput"] = () => { set(box ? e.checked : e.value); change(); }; syncs.push(() => { if (document.activeElement !== e || box) e[box ? "checked" : "value"] = get(); }); };
+bind("fName", () => W().name, v => W().name = v); bind("fDate", () => W().date, v => W().date = v); bind("fAge", () => W().age, v => W().age = /^\d{1,3}$/.test(v) && +v > 0 && +v <= 120 ? String(+v) : "");
+bind("fShowAge", () => W().showAge, v => W().showAge = v); bind("fSprinkles", () => W().cake.sprinkles, v => W().cake.sprinkles = v); bind("fNick", () => W().me.nick, v => W().me.nick = v); bind("fSign", () => W().me.sign, v => W().me.sign = v);
+[0, 1, 2].forEach(i => bind("fFact" + i, () => W().me.facts[i], v => W().me.facts[i] = v)); bind("fTitle", () => titleText(), v => W().title = v);
+const themeLook = t => { const [color, pattern, mode, size, hang] = THEMES[t][1]; return { color, pattern, mode, size, hang }; };
+const themeBtns = group("themes", named(THEMES), () => W().theme, t => { const [flavour, icing, topping] = THEMES[t][2]; Object.assign(W(), { theme: t, look: themeLook(t), font: THEMES[t][3] }); Object.assign(W().cake, { flavour, icing, topping }); }, (b, v, l) => b.append(mk("i"), l));
+const tile = (e, look, k = .42) => { const [u, w, h] = wallTile(look); e.style.cssText = `background:${palette(look)[1]} url("${u}") 0 0/${w * k}px ${h * k}px`; };
+themeBtns.forEach(([b, t]) => tile(b.firstChild, themeLook(t)));
+group("tabs", [["wall", "Wall"], ["cake", "Cake"], ["me", "About me"], ["title", "Title"], ["mood", "Mood"], ["quiz", "Quiz"]], () => tab, v => tab = v);
+const tweak = f => v => { f(v); W().theme = ""; };
+group("cols", named(COLORS), () => W().look.color, tweak(v => W().look.color = v), swatch(v => COLORS[v][1]));
+{ const l = mk("label"), i = mk("input"); i.type = "color"; i.value = "#ff9ecb"; i.setAttribute("aria-label", "Any colour"); l.title = "Any colour"; l.append(i); i.oninput = () => { W().look.color = i.value; W().theme = ""; change(); }; $("cols").append(l); }
+const patBtns = group("pats", [...named(PIC), ...named(PLAIN)], () => W().look.pattern, tweak(v => W().look.pattern = v), (b, v, l) => b.append(mk("i"), l));
+let lastSw = ""; const swatches = () => { const k = W().look.color + W().look.mode; if (k !== lastSw) { lastSw = k; patBtns.forEach(([b, v]) => tile(b.firstChild, { ...W().look, pattern: v })); } };
+group("modes", [["soft", "Soft, one colour"], ["bright", "Colourful"]], () => W().look.mode, tweak(v => W().look.mode = v)); group("sizes", [[0, "Small"], [1, "Medium"], [2, "Large"]], () => W().look.size, tweak(v => W().look.size = v));
+group("hang", [["flags", "Flags"], ["hearts", "Hearts"], ["stars", "Stars"], ["balloons", "Balloons"], ["maple", "Leaves"], ["lights", "Lights"], ["none", "Nothing"]], () => W().look.hang, tweak(v => W().look.hang = v));
+group("flavour", named(FLAVOURS), () => W().cake.flavour, v => W().cake.flavour = v); group("icing", named(ICINGS), () => W().cake.icing, v => W().cake.icing = v); group("topping", named(TOPPINGS), () => W().cake.topping, v => W().cake.topping = v); group("tiers", [[1, "One"], [2, "Two"], [3, "Three"]], () => W().cake.tiers, v => W().cake.tiers = v);
+group("skin", SKINS.map((c, i) => [i, `Skin tone ${i + 1}`]), () => W().me.skin, v => W().me.skin = v, swatch(v => SKINS[v])); group("hair", named(HAIRS), () => W().me.hair, v => W().me.hair = v); group("hairColor", HAIRCOLORS.map((c, i) => [i, `Colour ${i + 1}`]), () => W().me.hairColor, v => W().me.hairColor = v, swatch(v => HAIRCOLORS[v]));
+group("outfit", [["#ffc933", "Yellow"], ["#e2405c", "Red"], ["#2f7fd0", "Blue"], ["#4a9e5c", "Green"], ["#a26be0", "Purple"], ["#ff8fb0", "Pink"], ["#3a3a52", "Dark"]], () => W().me.outfit, v => W().me.outfit = v, swatch(v => v)); group("clothes", named(CLOTHES), () => W().me.clothes, v => W().me.clothes = v); group("pet", named(PETS), () => W().me.pet, v => W().me.pet = v); group("mood", named(MOODS), () => W().mood, v => W().mood = v);
+group("extras", named(EXTRAS), () => W().me.extras, v => W().me.extras = toggle(W().me.extras, v));
+group("titles", TITLES.map(t => [t, t.replace(/,? ?\{name\} ?!?/, m => m.includes("!") ? "!" : "").replace("It's Day", "It's … Day")]), () => W().title, v => W().title = v); group("fonts", named(FONTS), () => W().font, v => W().font = v, (b, v, l) => { b.textContent = l; b.style.fontFamily = `"${FONTS[v][1]}"`; b.style.fontWeight = FONTS[v][2]; });
 
-function dress(node, d) {
-  node.style.setProperty("--c", (COLORS[d.color] ?? COLORS[0])[1]);
-  node.dataset.p = d.pattern; node.dataset.s = d.shape; node.dataset.f = d.font;
-}
-function buildCard(c) {
-  const node = el("article", "", "card"), item = { node, x: c.x, y: c.y, busy: 0, counts: [] };
-  node.setAttribute("aria-label", `Card from ${c.name}`);
-  dress(node, c);
-  if (tokens[c.id] || host) node.append(ownBar(c, item));
-  const steps = cleanSteps(c.doodle);
-  if (steps.length) {
-    const b = el("button", "", "paper"), cv = el("canvas");
-    cv.width = 800; cv.height = 600; paint(cv, steps);
-    b.setAttribute("aria-label", `Replay ${c.name}'s doodle`); b.title = "Tap to replay";
-    b.onclick = () => replay(cv, steps);
-    b.append(cv); node.append(b);
-  }
-  if (c.message) node.append(el("p", c.message, "msg"));
-  if (/^https:\/\//.test(c.link ?? "")) {
-    try {
-      const a = el("a", "Open " + new URL(c.link).hostname.replace(/^(www|open)\./, ""), "song");
-      a.href = c.link; a.target = "_blank"; a.rel = "noopener noreferrer"; node.append(a);
-    } catch { /* unusable link */ }
-  }
-  node.append(el("p", c.name, "who"));
-  const row = el("div", "", "reacts");
-  item.buttons = REACTIONS.map(([icon, label], i) => {
-    const b = el("button");
-    b.onclick = async () => {
-      const on = !mine[c.id]?.includes(i);
-      const set = v => { mine[c.id] = (mine[c.id] ?? []).filter(n => n !== i).concat(v ? i : []); save("wall-reacts", mine); };
-      set(on); item.counts[i] = Math.max(0, (item.counts[i] ?? 0) + (on ? 1 : -1)); item.busy++; showCounts(item, c.id);
-      if (on) { const f = el("span", icon, "fly"); f.onanimationend = () => f.remove(); b.append(f); }
-      try { await store.react(c.id, i, on); } catch (e) { console.error(e); set(!on); toast("That reaction didn't save. Try again."); }
-      finally { item.busy--; refresh(); }
-    };
-    b.dataset.label = label; b.dataset.icon = icon; row.append(b);
-    return b;
-  });
-  node.append(row);
-  place(item);
-  return item;
-}
-function showCounts(item, id) {
-  item.buttons.forEach((b, i) => {
-    const n = item.counts[i] || 0, text = b.dataset.icon + (n ? " " + n : "");
-    if (b.firstChild?.nodeType === 3) b.firstChild.data = text; else b.prepend(text);
-    b.setAttribute("aria-pressed", !!mine[id]?.includes(i));
-    b.setAttribute("aria-label", `${b.dataset.label}, ${n}`);
-  });
-}
-function ownBar(c, item) {
-  const bar = el("div", "", "own"), grip = el("button", "Drag to move", "grip"), del = el("button", "Delete");
-  let drag = null, keyTimer, armTimer;
-  const commit = async () => {
-    item.busy++;
-    try { await store.move(c.id, item.x, item.y); } catch (e) { console.error(e); toast("That move didn't save. Try again."); }
-    finally { item.busy--; layout(); refresh(); }
-  };
-  const to = (x, y) => { item.x = Math.round(clamp(x, 0, BOARD_W - CARD_W)); item.y = Math.round(clamp(y, 0, 20000)); place(item); };
-  grip.onpointerdown = e => {
-    if (e.button) return;
-    grip.setPointerCapture(e.pointerId);
-    const v = $("view"); item.busy++;
-    drag = { px: e.clientX + v.scrollLeft, py: e.clientY + v.scrollTop, x: item.x, y: item.y };
-    item.node.style.zIndex = ++topZ; item.node.classList.add("lift");
-  };
-  grip.onpointermove = e => {
-    if (!drag) return;
-    const v = $("view"), r = v.getBoundingClientRect(), edge = 45;
-    if (e.clientX > r.right - edge) v.scrollLeft += 14; else if (e.clientX < r.left + edge) v.scrollLeft -= 14;
-    if (e.clientY > r.bottom - edge) v.scrollTop += 14; else if (e.clientY < r.top + edge) v.scrollTop -= 14;
-    to(drag.x + (e.clientX + v.scrollLeft - drag.px) / scale, drag.y + (e.clientY + v.scrollTop - drag.py) / scale);
-  };
-  grip.onpointerup = grip.onpointercancel = () => {
-    if (!drag) return;
-    const moved = drag.x !== item.x || drag.y !== item.y;
-    drag = null; item.busy--; item.node.classList.remove("lift");
-    if (moved) commit();
-  };
-  grip.onkeydown = e => {
-    const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
-    if (!d) return;
-    e.preventDefault(); to(item.x + d[0], item.y + d[1]);
-    if (keyTimer) clearTimeout(keyTimer); else item.busy++;
-    keyTimer = setTimeout(() => { keyTimer = null; item.busy--; commit(); }, 500);
-  };
-  grip.setAttribute("aria-label", "Move card: drag, or use arrow keys");
-  del.onclick = async () => {
-    if (!del.dataset.armed) {
-      del.dataset.armed = 1; del.textContent = "Sure?";
-      armTimer = setTimeout(() => { delete del.dataset.armed; del.textContent = "Delete"; }, 4000);
-      return;
-    }
-    clearTimeout(armTimer); del.disabled = true;
-    try { await store.del(c.id); delete tokens[c.id]; save("wall-tokens", tokens); await refresh(); }
-    catch (e) { console.error(e); del.disabled = false; toast("Couldn't delete that card. Try again."); }
-  };
-  bar.append(grip, del);
-  return bar;
-}
-function place(item) { item.node.style.left = item.x + "px"; item.node.style.top = item.y + "px"; }
-function layout() {
-  let h = 900;
-  for (const i of wall.values()) h = Math.max(h, i.y + i.node.offsetHeight + 120);
-  if (view === "board") h = Math.max(h, $("view").clientHeight / scale);
-  $("board").style.cssText = `width:${BOARD_W}px;height:${h}px;transform:scale(${scale})`;
-  $("sizer").style.width = BOARD_W * scale + "px"; $("sizer").style.height = h * scale + "px";
-}
-// Closest open spot to the top centre of the board.
-function freeSpot(h) {
-  const items = [...wall.values()].map(i => [i.x, i.y, i.node.offsetHeight]), mid = (BOARD_W - CARD_W) / 2, spots = [];
-  for (let y = 40; y < 19000; y += 40) {
-    for (let k = -3; k <= 3; k++) {
-      const x = mid + k * 300;
-      if (!items.some(([a, b, ih]) => Math.abs(a - x) < CARD_W + 24 && y < b + ih + 30 && b < y + h + 30)) spots.push([Math.abs(k) * 300 + y * 1.3, x, y]);
-    }
-    if (spots.length > 60) break;
-  }
-  spots.sort((a, b) => a[0] - b[0]);
-  return spots.length ? spots[0].slice(1) : [mid, 40];
-}
-let running = null, again = false, loaded = false;
-function refresh() {
-  if (running) { again = true; return running; }
-  running = (async () => { do { again = false; await sync(); } while (again); })().finally(() => running = null);
-  return running;
-}
-async function sync() {
+/* Leaving a wish */
+let D, pen = 0, tool = "pen", ideaN = 0; const blank = () => emptyWish({ paper: any(["yellow", "mint", "rose", "sky", "lilac"]), treat: any(Object.keys(TREATS)) }); D = blank();
+const draft = () => {
+  $("wishHint").textContent = D.capsule ? `Locked until ${niceDate(1)}. Nobody can read it before then.` : isDay() ? `${nameOf()} can open it right away, and chooses whether it goes on the wall.` : S.wall.kind === "self" ? `Sealed until ${niceDate()}. After that, ${nameOf()} chooses whether it goes on the wall.` : `The friend running this surprise can read your wish early. ${nameOf()} sees it on ${niceDate()}.`;
+  syncs.forEach(f => f()); $("wDraw").hidden = D.kind !== "doodle"; $("wSongBox").hidden = D.kind !== "song"; $("wWhenBox").hidden = D.kind !== "memory";
+  $("wMsgL").textContent = { note: "Your wish", doodle: "Add a caption (optional)", song: "Why this song? (optional)", memory: "What happened?", coupon: "What's it good for?" }[D.kind];
+  const n = noteEl({ ...D, m: D.m || (D.kind === "doodle" && D.art.length ? "" : "Your words go here…") }); $("preview").replaceChildren(n); paintDoodle($("pad"), D.art); $("wUndo").disabled = !D.art.length;
+};
+group("wKind", named(KINDS), () => D.kind, v => { D.kind = v; if (v === "coupon") D.shape = "ticket"; else if (D.shape === "ticket") D.shape = "straight"; $("ideaText").textContent = ""; $("wErr").textContent = ""; }, null, draft);
+group("wPaper", named(PAPERS), () => D.paper, v => D.paper = v, (b, v) => { b.style.background = v === "lined" ? "repeating-linear-gradient(#fff 0 8px,#7db0d8 8px 9px)" : v === "graph" ? "conic-gradient(#fff 90deg,#cfe6df 0 180deg,#fff 0 270deg,#cfe6df 0) 0 0/16px 16px" : PAPERS[v][1]; }, draft);
+group("wShape", [["straight", "Straight"], ["round", "Rounded"], ["leaf", "Leaf"], ["torn", "Torn"], ["ticket", "Ticket"]], () => D.shape, v => D.shape = v, null, draft); group("wTape", [["stripe", "Stripes"], ["dots", "Dots"], ["plain", "Plain"]], () => D.tape, v => D.tape = v, null, draft);
+group("wStick", named(PIC), () => D.stickers, v => D.stickers = toggle(D.stickers, v, 3), (b, v) => b.innerHTML = svg(PIC[v][1]("#e2405c", "#ffd35c", "#ffb3c7", "#fff")), draft);
+group("wTreat", named(TREATS), () => D.treat, v => D.treat = v, (b, v) => b.innerHTML = svg(TREATS[v][1](16, 28), "2 0 28 32"), draft);
+$("wCap").onchange = () => { D.capsule = $("wCap").checked; draft(); };
+$("wDrop").onclick = () => { D.art.push({ c: pen, k: tool === "pen" ? any(Object.keys(STAMPS)) : tool, x: 80 + Math.floor(Math.random() * 480), y: 80 + Math.floor(Math.random() * 280), r: 60 }); draft(); };
+group("wPens", PENS.map((c, i) => [i, `Pen colour ${i + 1}`]), () => pen, v => pen = v, swatch(v => PENS[v]), draft); group("wTools", [["pen", "Pen"], ...Object.keys(STAMPS).map(k => [k, k[0].toUpperCase() + k.slice(1)])], () => tool, v => tool = v, null, draft);
+for (const [id, k] of [["wMsg", "m"], ["wName", "n"], ["wSong", "song"], ["wLink", "link"], ["wWhen", "when"]]) $(id).oninput = () => { D[k] = $(id).value; draft(); };
+$("idea").onclick = () => { const pool = D.kind === "note" ? MOODS[S.wall.mood][3] : IDEAS[D.kind], t = pool[ideaN++ % pool.length]; if (D.kind === "doodle" || (D.m && ![...Object.values(IDEAS), ...Object.values(MOODS).map(m => m[3])].flat().includes(D.m))) $("ideaText").textContent = t; else { D.m = $("wMsg").value = t; $("wMsg").focus(); draft(); } };
+let cur = null; const pad = $("pad"), at = e => { const r = pad.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 640 / r.width), Math.round((e.clientY - r.top) * 440 / r.height)]; };
+pad.onpointerdown = e => { if (e.button) return; const [x, y] = at(e); pad.setPointerCapture(e.pointerId); if (D.art.length >= 400) return toast("That's a full doodle. Undo to keep drawing."); cur = tool === "pen" ? { c: pen, w: 9, p: [x, y] } : { c: pen, k: tool, x, y, r: 45 }; D.art.push(cur); paintDoodle(pad, D.art); };
+pad.onpointermove = e => { if (!cur) return; const [x, y] = at(e); if (cur.p) { const l = cur.p.length; if (l < 1600 && Math.hypot(x - cur.p[l - 2], y - cur.p[l - 1]) > 4) cur.p.push(x, y); } else cur.r = Math.round(Math.min(200, Math.max(45, Math.hypot(x - cur.x, y - cur.y)))); paintDoodle(pad, D.art); };
+pad.onpointerup = pad.onpointercancel = () => { if (cur) { cur = null; draft(); } }; $("wUndo").onclick = () => { D.art.pop(); draft(); };
+function openWish() { $("wishT").textContent = MOODS[S.wall.mood][1]; draft(); $("wish").showModal(); }
+$("wishForm").onsubmit = async e => {
+  e.preventDefault(); D.m = D.m.trim(); D.n = D.n.trim(); const bad = (t, id) => { $("wErr").textContent = t; if (id) $(id).focus(); };
+  if (D.kind === "doodle" ? !D.art.length : D.kind === "song" ? !D.song.trim() : !D.m) return bad({ doodle: "Draw something first.", song: "Add the song's name.", note: "Write your wish first.", memory: "Tell the memory first.", coupon: "Say what the coupon is good for." }[D.kind], { doodle: "", song: "wSong" }[D.kind] ?? "wMsg");
+  if (D.kind === "song" && D.link && !/^https:\/\//.test(D.link)) return bad("Links need to start with https://", "wLink"); if (!D.n) return bad("Add your name.", "wName");
+  if (JSON.stringify(D.art).length > 55000) return bad("This doodle is too detailed to send. Undo a few strokes.");
+  const go1 = $("wishForm").querySelector(".end .btn"), token = crypto.randomUUID(); go1.disabled = true; $("wErr").textContent = "";
   try {
-    const state = await store.state(), ids = new Set(state.map(s => s.id));
-    const missing = state.filter(s => !wall.has(s.id)).map(s => s.id);
-    if (missing.length) {
-      const got = new Map((await store.cards(missing)).map(c => [c.id, c]));
-      for (const id of missing) {
-        const c = got.get(id); if (!c) continue;
-        const item = buildCard(c);
-        if (loaded) item.node.classList.add("new");
-        wall.set(id, item); $("board").append(item.node);
-      }
-    }
-    for (const [id, item] of wall) if (!ids.has(id)) { item.node.remove(); wall.delete(id); }
-    for (const s of state) {
-      const item = wall.get(s.id);
-      if (!item || item.busy) continue;
-      if (item.x !== s.x || item.y !== s.y) { item.x = s.x; item.y = s.y; place(item); }
-      item.counts = [...s.r]; showCounts(item, s.id);
-    }
-    loaded = true; layout();
-    $("empty").hidden = wall.size > 0;
-    if (!wall.size) $("empty").replaceChildren(el("strong", "The wall is empty"), "Make the first card.");
-  } catch (e) {
-    console.error(e);
-    if (!loaded) $("empty").replaceChildren(el("strong", "The wall didn't load"), "Check your connection, then refresh.");
-  }
-}
-function centre() { const v = $("view"); v.scrollLeft = (BOARD_W * scale - v.clientWidth) / 2; v.scrollTop = 0; }
-function setView(v) {
-  view = v; document.body.classList.toggle("board", v === "board"); document.body.classList.toggle("list", v === "list");
-  [...$("views").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
-  layout(); if (v === "board") centre(); else $("view").scrollTop = 0;
-}
-$("views").onclick = e => { const v = e.target.dataset.v; if (v) { save("wall-view", v); setView(v); } };
-$("zoom").onclick = e => {
-  const z = e.target.dataset.z; if (z == null) return;
-  const v = $("view"), cx = (v.scrollLeft + v.clientWidth / 2) / scale, cy = (v.scrollTop + v.clientHeight / 2) / scale;
-  if (z === "0") {
-    if (!wall.size) { scale = 1; layout(); return centre(); }
-    const a = [...wall.values()], x0 = Math.min(...a.map(i => i.x)) - 40, x1 = Math.max(...a.map(i => i.x)) + CARD_W + 40;
-    const y0 = Math.min(...a.map(i => i.y)) - 40, y1 = Math.max(...a.map(i => i.y + i.node.offsetHeight)) + 40;
-    scale = clamp(Math.min(v.clientWidth / (x1 - x0), v.clientHeight / (y1 - y0)), .25, 1); layout();
-    v.scrollLeft = (x0 + x1) / 2 * scale - v.clientWidth / 2; v.scrollTop = y0 * scale;
-  } else {
-    scale = clamp(scale * (z === "1" ? 1.25 : .8), .25, 2); layout();
-    v.scrollLeft = cx * scale - v.clientWidth / 2; v.scrollTop = cy * scale - v.clientHeight / 2;
-  }
+    const { n, kind, m, paper, shape, tape, stickers, art, song, link, when, treat, capsule } = D;
+    const id = await rpc("post_wish", { p_slug: S.slug, p: { n, kind, m, paper, shape, tape, stickers, art: kind === "doodle" ? art : [], song: kind === "song" ? song : "", link: kind === "song" ? link : "", when: kind === "memory" ? when : "", treat, capsule }, p_token: token });
+    tokens[id] = token; save("wall-tokens", tokens); D = blank(); D.n = n; ["wMsg", "wSong", "wLink", "wWhen"].forEach(i => $(i).value = ""); $("ideaText").textContent = ""; $("wCap").checked = false; $("wish").close();
+    await loadWall(S.slug, true); $("sentP").textContent = capsule ? `Your time capsule opens on ${niceDate(1)}. Your treat is already on the cake.` : `${nameOf()} ${isDay() ? "can open it now" : `will open it on ${niceDate()}`}. That's ${S.total} ${S.total === 1 ? "wish" : "wishes"} so far. Who else should be on this wall?`; $("sent").showModal(); confetti();
+  } catch (x) { bad(why(x)); } go1.disabled = false;
 };
-let pan = null;
-$("view").onpointerdown = e => {
-  if (e.pointerType !== "mouse" || e.button || view !== "board" || e.target.closest(".card")) return;
-  const v = $("view"), r = v.getBoundingClientRect();
-  if (e.clientX - r.left >= v.clientWidth || e.clientY - r.top >= v.clientHeight) return; // scrollbar
-  pan = [e.clientX + v.scrollLeft, e.clientY + v.scrollTop]; v.setPointerCapture(e.pointerId); document.body.classList.add("panning");
-};
-$("view").onpointermove = e => { if (pan) { $("view").scrollLeft = pan[0] - e.clientX; $("view").scrollTop = pan[1] - e.clientY; } };
-$("view").onpointerup = $("view").onpointercancel = () => { pan = null; document.body.classList.remove("panning"); };
-addEventListener("resize", layout);
+$("invite").onclick = () => { $("sent").close(); openShare(); }; $("mine").onclick = () => { $("sent").close(); goHome(); };
 
-/* ---------- Card maker ---------- */
-let steps = [], tool = "pen", ink = 0, size = 12, current = null;
-const design = { color: Math.floor(Math.random() * COLORS.length), pattern: 0, shape: 0, font: 0 };
-const pad = $("pad");
-const press = (box, on) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", on(b)));
-function icon(d, fill) {
-  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS(s.namespaceURI, "path");
-  s.setAttribute("viewBox", "0 0 100 100"); p.setAttribute("d", d); p.setAttribute("fill", fill); p.setAttribute("stroke", INK); p.setAttribute("stroke-width", 6); p.setAttribute("stroke-linejoin", "round");
-  s.append(p); return s;
+/* Sharing */
+function shareText() { return S.wall.kind === "self" ? `My birthday's coming up! Leave me a wish. It stays sealed until ${niceDate()}. ${wallLink()}` : `Shh! We're making ${nameOf()} a surprise birthday wall. Add your wish: ${wallLink()}`; }
+function qrModules() { const q = qrcode(0, "M"); q.addData(wallLink()); q.make(); return q; }
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+async function backdrop(g, p, X, Y) {
+  g.fillStyle = p[1]; g.fillRect(0, 0, X, Y); const [u, w, h] = wallTile(W().look), t = await loadImg(u), k = [1.3, 1.8, 2.6][W().look.size]; for (let y = 0; y < Y; y += h * k) for (let x = 0; x < X; x += w * k) g.drawImage(t, x, y, w * k + .5, h * k + .5);
+  const fl = await loadImg(svgUri(1400, 90, garland(W().look.hang, p))); g.drawImage(fl, 0, 0, 2100, 135);
 }
-function option(box, label, fn, content) {
-  const b = el("button", content ? "" : label); b.type = "button";
-  if (content) { b.className = "pic"; b.setAttribute("aria-label", label); b.title = label; b.append(content); }
-  b.onclick = fn; $(box).append(b); return b;
+const wrapText = (g, text, size, face, max) => { let lines; do { g.font = face.replace(/\d+px/, size + "px"); lines = [""]; for (const wd of text.split(" ")) { const n = (lines.at(-1) + " " + wd).trim(); if (g.measureText(n).width > max && lines.at(-1)) lines.push(wd); else lines[lines.length - 1] = n; } size -= 6; } while (size > 40 && (lines.length > 3 || lines.some(l => g.measureText(l).width > max))); return [lines, size + 6]; };
+async function story(cv) {
+  const [X, Y] = [cv.width = 1080, cv.height = 1920], g = cv.getContext("2d"), p = palette(W().look), f = FONTS[W().font], font = `${f[2]} 100px "${f[1]}"`;
+  await Promise.all([document.fonts.load(font), document.fonts.load('800 60px Grandstander'), document.fonts.load('600 40px "Shantell Sans"')]).catch(() => {});
+  await backdrop(g, p, X, Y);
+  g.textAlign = "center"; const wrap = (...a) => wrapText(g, ...a);
+  const [lines, size] = wrap(titleText(), 124, font, 800), bh = lines.length * size * 1.15 + 190; g.save(); g.translate(X / 2, 210 + bh / 2); g.rotate(-.02); g.shadowColor = "#3a223355"; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = "#fff"; g.fillRect(-460, -bh / 2, 920, bh); g.shadowColor = "transparent"; g.fillStyle = p[2]; lines.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 60 + size * (.85 + i * 1.15))); g.fillStyle = INK; g.font = '600 46px "Shantell Sans"'; g.fillText(W().kind === "self" ? "Leave me a wish!" : "Help us surprise them!", 0, bh / 2 - 46); g.restore();
+  const c = myCake(), ci = await loadImg(svgUri(c.w * 3, c.h * 3, c.body, c.box)), top = 250 + bh, room = 1400 - top, s = Math.min(room / c.h, 2.5); g.drawImage(ci, X / 2 - c.w * s / 2, top + (room - c.h * s) / 2, c.w * s, c.h * s);
+  g.fillStyle = "#fff"; g.fillRect(150, 1430, 780, 330); const q = qrModules(), n = q.getModuleCount(), m = Math.floor(270 / n); g.fillStyle = INK; for (let r = 0; r < n; r++) for (let d = 0; d < n; d++) if (q.isDark(r, d)) g.fillRect(185 + d * m, 1430 + (330 - n * m) / 2 + r * m, m, m);
+  g.textAlign = "left"; g.fillStyle = p[2]; g.font = "800 58px Grandstander"; g.fillText("Scan to add", 490, 1570); g.fillText("your wish", 490, 1636); g.fillStyle = INK; g.font = '600 34px "Shantell Sans"'; g.fillText(`Opens ${niceDate()}`, 490, 1700);
 }
-function pickTool(t) { tool = t; for (const id of ["pens", "shapes", "stamps"]) press($(id), b => b.dataset.tool === t); }
-option("pens", "Pen", () => pickTool("pen")).dataset.tool = "pen";
-option("pens", "Eraser", () => pickTool("rub")).dataset.tool = "rub";
-for (const [k, name] of [["line", "Line"], ["oval", "Circle"], ["box", "Box"], ["tri", "Triangle"]]) option("shapes", name, () => pickTool(k), icon(SHAPES[k], "none")).dataset.tool = k;
-for (const k in STAMPS) option("stamps", k[0].toUpperCase() + k.slice(1) + " stamp", () => pickTool("stamp:" + k), icon(STAMPS[k], "var(--now)")).dataset.tool = "stamp:" + k;
-function pickInk(i) { ink = i; $("t-draw").style.setProperty("--now", INKS[i][1]); press($("inks"), b => +b.dataset.i === i); }
-INKS.forEach(([n, c], i) => { const b = option("inks", n, () => { pickInk(i); if (tool === "rub") pickTool("pen"); }, el("span")); b.dataset.i = i; b.classList.add("swatch"); b.style.setProperty("--c", c); });
-function pickSize(w) { size = w; press($("sizes"), b => +b.dataset.w === w); }
-SIZES.forEach(([n, w]) => option("sizes", n, () => pickSize(w)).dataset.w = w);
+function fillShare() {
+  document.querySelectorAll(".sharebox").forEach(box => {
+    const link = mk("div", "", "link"), copy = mk("button", "Copy", "soft"); copy.type = "button"; link.append(mk("code", wallLink().replace(/^https?:\/\//, "")), copy);
+    copy.onclick = async () => { try { await navigator.clipboard.writeText(wallLink()); copy.textContent = "Copied"; setTimeout(() => copy.textContent = "Copy", 2000); } catch { copy.textContent = "Couldn't copy"; } };
+    const cv = mk("canvas"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "Story image with the title, cake and a QR code"); const side = mk("div", "", "stack"), wa = mk("a", "WhatsApp", "btn"), img = mk("button", "Share story image", "btn alt"), qr = mk("div", "", "qr");
+    wa.href = "https://wa.me/?text=" + encodeURIComponent(shareText()); wa.target = "_blank"; wa.rel = "noopener noreferrer"; wa.style.cssText = "text-decoration:none;text-align:center";
+    img.onclick = () => shareCanvas(cv, `${slug()}-birthday-wall.png`, shareText());
+    const grid = mk("div", "", "sharegrid"); side.append(wa, img, qr); grid.append(cv, side); box.replaceChildren(link, grid); if (S.owner && S.wall.kind === "surprise" && !S.claimed) box.append(claimBox());
+    try { qr.innerHTML = qrModules().createSvgTag({ cellSize: 4, margin: 4, scalable: true }); } catch (e) { console.error(e); } story(cv).catch(e => { console.error(e); cv.hidden = true; img.hidden = true; });
+  });
+}
+function shareCanvas(cv, name, text) {
+  cv.toBlob(async b => {
+    const file = new File([b], name, { type: "image/png" });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text }); } catch { /* closed the share sheet */ } }
+    else { const a = mk("a"); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Image saved to your downloads."); }
+  });
+}
+function claimBox() {
+  const box = mk("div", "", "hint"), b = mk("button", "Get the birthday link", "soft"), out = mk("div"); b.type = "button"; box.style.marginTop = "1rem";
+  box.append(mk("strong", `The secret link for ${nameOf()}`), mk("p", `Send this one only to ${nameOf()}. From ${niceDate()} it hands the wall over to them. Whoever opens it first can claim the wall.`), b, out);
+  b.onclick = async () => { b.disabled = true; try { const url = `${HOME}#claim=${await rpc("new_claim", { p_slug: S.slug })}`, row = mk("div", "", "link"), c = mk("button", "Copy", "soft"); c.type = "button"; c.onclick = async () => { try { await navigator.clipboard.writeText(url); c.textContent = "Copied"; } catch { c.textContent = "Couldn't copy"; } }; row.append(mk("code", url.replace(/^https?:\/\//, "")), c); out.replaceChildren(row, mk("p", "Copy it now. Getting a new link turns this one off.")); b.textContent = "Get a new link"; } catch (e) { toast(why(e)); } b.disabled = false; };
+  return box;
+}
+function openShare() { fillShare(); $("share").showModal(); }
 
-function redesign() {
-  dress($("draft"), design);
-  for (const [box, key] of [["colors", "color"], ["patterns", "pattern"], ["frames", "shape"], ["fonts", "font"]]) press($(box), b => +b.dataset.i === design[key]);
-  for (const b of $("patterns").children) b.style.setProperty("--c", COLORS[design.color][1]);
+/* Opening wishes one at a time */
+function openWishes() { $("opener").showModal(); nextWish(); }
+function nextWish() {
+  const left = S.wishes.filter(w => !w.opened && !locked(w)), w = left.at(-1), st = $("stage"); $("count").textContent = left.length ? `${left.length} to open` : "All opened";
+  if (!w) { const b = mk("div", "", "sayit"), r = mk("div", "", "row"), a = mk("button", "See my wall", "btn"), k = mk("button", "Play my recap", "btn alt"), caps = S.wishes.filter(locked).length; a.onclick = () => $("opener").close(); k.onclick = () => { $("opener").close(); openRecap(); }; r.append(a, k); b.append(mk("h2", "That's everyone who loves you"), mk("p", `${S.total - caps} ${S.total - caps === 1 ? "wish" : "wishes"}, all yours to keep.${caps ? ` Plus ${caps} locked until next year.` : ""}`), r); st.replaceChildren(b); confetti(120); return; }
+  const e = envEl(w, "button"); e.setAttribute("aria-label", `Open the wish from ${w.n}`); st.replaceChildren(e, mk("p", "")); e.focus();
+  e.onclick = () => { if (e.classList.contains("open")) return; e.classList.add("open"); setTimeout(() => { if (!$("opener").open) return; const n = noteEl(w), r = mk("div", "", "row"), pub = mk("button", "Put it on the wall", "btn"), priv = mk("button", "Keep it private", "btn alt"); const pick = async v => { pub.disabled = priv.disabled = true; if (await setWish(w, { opened: true, pub: v })) nextWish(); else pub.disabled = priv.disabled = false; }; pub.onclick = () => pick(true); priv.onclick = () => pick(false); r.append(pub, priv); st.replaceChildren(n, r); pub.focus(); confetti(30); const cv = n.querySelector("canvas"); if (cv) replay(cv, w.art); }, 550); };
 }
-const designOption = (box, key, names, attr) => names.forEach((n, i) => {
-  const b = option(box, n, () => { design[key] = i; redesign(); });
-  b.dataset.i = i;
-  if (attr) { b.classList.add("card"); b.dataset[attr] = i; b.style.setProperty("--c", "#fff"); }
-  return b;
+$("opener").addEventListener("close", change);
+
+/* Keeping it */
+function printWall(mode) { printing = mode; $("keep").close(); wallView(); setTimeout(() => { window.print(); printing = false; wallView(); }, 150); }
+$("printPub").onclick = () => printWall("pub"); $("printAll").onclick = () => printWall("all");
+
+/* Shareable cards: awards, thank-you and recap all use one poster */
+let posterRun = 0;
+async function poster(cv, { top, big, text = "" }) {
+  const run = ++posterRun, off = mk("canvas"), X = off.width = 1080, Y = off.height = 1920, g = off.getContext("2d"), p = palette(W().look), f = FONTS[W().font], face = `${f[2]} 100px "${f[1]}"`, body = '600 50px "Shantell Sans"';
+  cv.setAttribute("aria-label", [top, big, text].filter(Boolean).join(". "));
+  await Promise.all([document.fonts.load(face), document.fonts.load(body), document.fonts.load("800 50px Grandstander")]).catch(() => {});
+  await backdrop(g, p, X, Y); g.textAlign = "center";
+  const [bl, bs] = wrapText(g, big, big.length < 5 ? 300 : 150, face, 780), [tl, ts] = text ? wrapText(g, text, 54, body, 760) : [[], 0], bh = 230 + bl.length * bs * 1.15 + tl.length * ts * 1.35;
+  const c = myCake(), k = 2.1, all = bh + 60 + c.h * k, y0 = Math.max(170, (Y - 90 - all) / 2 + 60);
+  g.save(); g.translate(X / 2, y0 + bh / 2); g.rotate(-.02); g.shadowColor = "#3a223355"; g.shadowBlur = 40; g.shadowOffsetY = 16; g.fillStyle = "#fff"; g.fillRect(-460, -bh / 2, 920, bh); g.shadowColor = "transparent";
+  g.fillStyle = INK; const [hl, hs] = wrapText(g, top, 54, body, 780); hl.slice(0, 1).forEach(l => g.fillText(l, 0, -bh / 2 + 60 + hs * .8));
+  g.fillStyle = p[2]; g.font = face.replace("100px", bs + "px"); bl.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 130 + bs * (.85 + i * 1.15)));
+  g.fillStyle = INK; g.font = body.replace("50px", ts + "px"); tl.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 165 + bl.length * bs * 1.15 + ts * (.8 + i * 1.35))); g.restore();
+  const img = await loadImg(svgUri(c.w * 3, c.h * 3, c.body, c.box)); g.drawImage(img, X / 2 - c.w * k / 2, y0 + bh + 60, c.w * k, c.h * k);
+  g.font = "800 40px Grandstander"; const foot = "Make yours: " + HOME.replace(/^https?:\/\//, "").replace(/\/$/, ""), fw = Math.min(900, g.measureText(foot).width + 80); g.fillStyle = "#fff"; g.fillRect(X / 2 - fw / 2, Y - 130, fw, 76); g.fillStyle = INK; g.fillText(foot, X / 2, Y - 80, 840);
+  if (run !== posterRun) return; // a newer card was asked for while this one was drawing
+  cv.width = X; cv.height = Y; cv.getContext("2d").drawImage(off, 0, 0);
+}
+let slides = [], slide = 0;
+const paintCard = () => poster($("cardCv"), slides[slide]).catch(e => { console.error(e); toast("Couldn't draw that card."); });
+function showCard(title, list, mode) {
+  slides = list; slide = 0; $("cardT").textContent = title; $("cardMsg").hidden = mode !== "thanks"; $("slideNav").hidden = list.length < 2; $("cardShare").textContent = list.length > 1 ? "Share this slide" : "Share image"; turn(0); $("cardDlg").showModal();
+}
+function turn(n) { slide = Math.min(slides.length - 1, Math.max(0, slide + n)); $("slideN").textContent = `${slide + 1} of ${slides.length}`; $("slideBack").disabled = !slide; $("slideNext").disabled = slide === slides.length - 1; paintCard(); }
+$("slideBack").onclick = () => turn(-1); $("slideNext").onclick = () => turn(1);
+$("cardShare").onclick = () => shareCanvas($("cardCv"), `${slug()}-birthday-card.png`, HOME);
+let thanksTimer; $("thanks").oninput = () => { slides = [{ top: "To everyone on my wall", big: "Thank you!", text: $("thanks").value.trim() }]; clearTimeout(thanksTimer); thanksTimer = setTimeout(paintCard, 250); };
+function openThanks() { $("thanks").value ||= "You made my day. I read every single one."; showCard("Thank-you card", [{ top: "To everyone on my wall", big: "Thank you!", text: $("thanks").value }], "thanks"); }
+const shareAward = w => showCard("Share this award", [{ top: `${w.n} wins`, big: w.award, text: `on ${nameOf()}'s birthday wall` }]);
+function partyRow() { const d = mk("div", "", "party"); for (const [t, f] of [["Birthday recap", openRecap], ["Thank-you card", openThanks], ["Save or print", () => $("keep").showModal()]]) { const b = mk("button", t, "soft"); b.onclick = f; d.append(b); } return d; }
+const DULL = new Set("about after again also always another because been before being could does doesn done ever every from good have here into just like made make more much need never only other over really should since some still than that their them then there these they thing this time very want were what when where which while will with without would year years your you're birthday happy".split(" "));
+function openRecap() { // quotes only wishes that are on the wall, so nothing private slips out
+  const pub = S.wishes.filter(w => w.opened && w.pub), tally = l => [...l.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1])[0];
+  const out = [{ top: "My birthday in numbers", big: String(S.total), text: S.total === 1 ? "wish landed on my wall" : "wishes landed on my wall" }];
+  const word = tally(pub.flatMap(w => [...new Set(w.m.toLowerCase().match(/\p{L}[\p{L}\p{M}']{3,}/gu) || [])]).filter(x => !DULL.has(x))); if (word?.[1] > 1) out.push({ top: "My friends' favourite word", big: `"${word[0]}"`, text: `It came up in ${word[1]} wishes` });
+  const cp = pub.find(w => w.kind === "coupon"); if (cp) out.push({ top: "I'm holding you to this", big: "Coupon", text: `${cp.m} (${cp.n})` });
+  for (const w of pub.filter(w => w.award).slice(0, 3)) out.push({ top: `${w.n} wins`, big: w.award });
+  const best = [...S.scores].sort((a, b) => b.s - a.s)[0]; if (S.wall.quiz.on && best) out.push({ top: "Knows me best", big: best.n, text: `${best.s} out of ${quizQs().length} on my quiz` });
+  out.push({ top: "That's a wrap", big: "Best birthday yet", text: "Thank you, all of you" }); showCard("Birthday recap", out);
+}
+
+/* Awards */
+const AWARDS = ["Made me cry", "Funniest", "Best memory", "Best doodle", "Biggest surprise", "Knows me too well"]; let prize = null;
+group("awards", AWARDS.map(a => [a, a]), () => prize?.pick, v => { prize.pick = v; $("awardOwn").value = ""; }, null, () => syncs.forEach(f => f()));
+function openAward(w) { prize = { w, pick: AWARDS.includes(w.award) ? w.award : "" }; $("awardP").textContent = `For ${w.n}. Everyone who can see the wish sees the award.`; $("awardOwn").value = w.award && !prize.pick ? w.award : ""; syncs.forEach(f => f()); $("award").showModal(); }
+$("awardOwn").oninput = () => { prize.pick = ""; syncs.forEach(f => f()); };
+$("awardOk").onclick = () => { const a = $("awardOwn").value.trim() || prize.pick; if (!a) return toast("Pick an award first."); $("award").close(); setWish(prize.w, { award: a }).then(ok => ok && confetti(30)); };
+$("awardNone").onclick = () => { $("award").close(); setWish(prize.w, { award: "" }); };
+
+/* Birthday quiz */
+const quizQs = () => S.wall.quiz.qs.filter(q => q.q.trim() && (q.r === undefined || q.a[q.r].trim()) && q.a.filter(a => a.trim()).length > 1);
+bind("fQuiz", () => W().quiz.on, v => W().quiz.on = v);
+[0, 1, 2].forEach(i => {
+  const fs = mk("fieldset", "", "qset"), input = (id, label, max) => { const e = mk("input", "", "f"); e.id = id; e.maxLength = max; e.setAttribute("aria-label", label); return e; };
+  fs.append(mk("legend", `Question ${i + 1}`), input(`q${i}`, `Question ${i + 1}`, 80));
+  [0, 1, 2].forEach(j => { const row = mk("div", "", "qrow"), rad = mk("input"); rad.type = "radio"; rad.name = `right${i}`; rad.setAttribute("aria-label", `Answer ${j + 1} is right`); rad.onchange = () => { W().quiz.qs[i].r = j; change(); }; syncs.push(() => rad.checked = W().quiz.qs[i].r === j); row.append(rad, input(`q${i}a${j}`, `Question ${i + 1}, answer ${j + 1}`, 40)); fs.append(row); });
+  $("quizEdit").append(fs); bind(`q${i}`, () => W().quiz.qs[i].q, v => W().quiz.qs[i].q = v); [0, 1, 2].forEach(j => bind(`q${i}a${j}`, () => W().quiz.qs[i].a[j], v => W().quiz.qs[i].a[j] = v));
 });
-COLORS.forEach(([n, c], i) => { const b = option("colors", n, () => { design.color = i; redesign(); }, el("span")); b.dataset.i = i; b.classList.add("swatch"); b.style.setProperty("--c", c); });
-designOption("patterns", "pattern", PATTERNS, "p");
-designOption("frames", "shape", FRAMES, "s");
-designOption("fonts", "font", FONTS, "f");
-for (const b of $("fonts").children) b.style.fontFamily = "var(--f)";
-$("shuffle").onclick = () => {
-  const r = n => Math.floor(Math.random() * n), old = design.color;
-  Object.assign(design, { color: (old + 1 + r(COLORS.length - 1)) % COLORS.length, pattern: r(PATTERNS.length), shape: r(FRAMES.length), font: r(FONTS.length) }); redesign();
-};
-$("tabs").onclick = e => { const t = e.target.dataset.t; if (t) tab(t); };
-function tab(t) { $("t-draw").hidden = t !== "draw"; $("t-design").hidden = t !== "design"; press($("tabs"), b => b.dataset.t === t); }
-
-const at = e => { const r = pad.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * 800 / r.width), Math.round((e.clientY - r.top) * 600 / r.height)]; };
-function redraw() {
-  stopReplay(pad); paint(pad, current ? [...steps, current] : steps);
-  $("hint").hidden = !!(steps.length || current);
-  for (const id of ["undo", "clear", "play"]) $(id).disabled = !steps.length;
+function playQuiz() {
+  const qs = S.wall.quiz.qs, body = $("quizBody"), picks = []; let name = D.n.trim(); $("quizT").textContent = `How well do you know ${nameOf()}?`;
+  const finish = async () => {
+    body.replaceChildren(mk("p", "Checking your answers…")); let r; try { r = await rpc("play_quiz", { p_slug: S.slug, p_name: name, p_device: device, p_answers: picks }); } catch (e) { body.replaceChildren(mk("p", why(e))); return; }
+    S.scores = r.scores; const all = r.score === qs.length, marks = mk("ul", "", "board"); qs.forEach((q, i) => { const li = mk("li"); li.append(mk("b", q.q), mk("span", picks[i] === r.right[i] ? "Right!" : `It's ${q.a[r.right[i]]}`)); marks.append(li); });
+    const ol = mk("ol", "", "board"); r.scores.forEach((x, i) => { const li = mk("li"); li.append(mk("b", `${i + 1}. ${x.n}`), mk("span", String(x.s))); ol.append(li); });
+    const b = mk("button", "Now leave a wish", "btn"); b.onclick = () => { $("quiz").close(); D.n = $("wName").value = name; openWish(); };
+    body.replaceChildren(mk("h3", `${r.score} of ${qs.length}. ${all ? "You know them inside out!" : r.score ? "Not bad at all." : "Time for a long catch-up."}`), marks, mk("h3", "Leaderboard"), ol, mk("p", "Only your first try counts here."), b); b.focus(); if (all) confetti();
+  };
+  const next = i => { if (i === qs.length) return finish(); const list = mk("div", "", "answers"); qs[i].a.forEach((a, j) => { if (!a.trim()) return; const b = mk("button", a); b.onclick = () => { picks[i] = j; next(i + 1); }; list.append(b); }); body.replaceChildren(mk("p", `Question ${i + 1} of ${qs.length}`), mk("h3", qs[i].q), list); list.firstChild?.focus(); };
+  const form = mk("form"), lab = mk("label", "Your name"), inp = mk("input", "", "f"), b = mk("button", "Start", "btn"); inp.id = "quizName"; lab.htmlFor = "quizName"; inp.maxLength = 40; inp.required = true; inp.value = name; form.append(lab, inp, b); form.onsubmit = e => { e.preventDefault(); name = inp.value.trim(); if (name) next(0); };
+  body.replaceChildren(form); $("quiz").showModal(); inp.focus();
 }
-pad.onpointerdown = e => {
-  if (e.button || current) return;
-  if (JSON.stringify(steps).length > MAX_DOODLE - 4000) { $("err").textContent = "This doodle is full. Undo something to keep drawing."; return; }
-  e.preventDefault(); pad.setPointerCapture(e.pointerId);
-  const [x, y] = at(e);
-  if (tool === "pen" || tool === "rub") current = { t: tool, c: ink, w: tool === "rub" ? size * 2 : size, p: [x, y] };
-  else if (tool.startsWith("stamp:")) current = { t: "stamp", k: tool.slice(6), c: ink, x, y, r: 60 };
-  else current = { t: tool, c: ink, w: size, f: $("fill").checked ? 1 : 0, x, y, X: x, Y: y };
-  redraw();
-};
-pad.onpointermove = e => {
-  if (!current) return;
-  const [x, y] = at(e);
-  if (current.p) {
-    const p = current.p, n = p.length;
-    if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 5) return;
-    if (n > 900) { const { t, c, w } = current; steps.push(current); current = { t, c, w, p: [p[n - 2], p[n - 1], x, y] }; if (JSON.stringify(steps).length > MAX_DOODLE - 4000) return finish(); }
-    else p.push(x, y);
-  } else if (current.t === "stamp") current.r = Math.round(clamp(Math.hypot(x - current.x, y - current.y), 60, 400));
-  else { current.X = x; current.Y = y; }
-  redraw();
-};
-function finish() {
-  if (!current) return;
-  if ("X" in current && Math.hypot(current.X - current.x, current.Y - current.y) < 12) { current.X = current.x + 140; current.Y = current.y + 110; }
-  steps.push(current); current = null; redraw();
-}
-pad.onpointerup = pad.onpointercancel = finish;
-$("undo").onclick = () => { steps.pop(); $("err").textContent = ""; redraw(); };
-$("clear").onclick = () => { steps = []; $("err").textContent = ""; redraw(); };
-$("play").onclick = () => replay(pad, steps);
 
-$("add").onclick = () => $("dlg").showModal();
-$("cancel").onclick = () => $("dlg").close();
-$("form").onsubmit = async e => {
-  e.preventDefault();
-  const fail = (t, focus) => { $("err").textContent = t; focus?.focus(); };
-  const card = { name: $("name").value.trim(), message: $("msg").value.trim(), link: $("link").value.trim() || null, doodle: steps, ...design };
-  if (!card.name) return fail("Add your name to the card.", $("name"));
-  if (card.link && !(/^https:\/\//.test(card.link) && URL.canParse(card.link))) { tab("design"); return fail("Links need to start with https://", $("link")); }
-  if (!card.message && !card.link && !steps.length) return fail("Draw or write something first.", $("msg"));
-  fail(""); $("send").disabled = true;
+/* ---------- Accounts ---------- */
+let mode = "in";
+const AUTH = { in: ["Sign in", "Sign in", "current-password"], up: ["Create your account", "Create account", "new-password"], forgot: ["Reset your password", "Email me a link", ""], fresh: ["Choose a new password", "Save password", "new-password"] };
+function openAuth(m, text = "") {
+  mode = m; const [t, b, ac] = AUTH[m]; $("authT").textContent = t; $("authGo").textContent = b; $("authP").textContent = text; $("authErr").textContent = ""; $("authForm").hidden = false; $("authE").hidden = m === "fresh"; $("email").disabled = m === "fresh"; $("authW").hidden = m === "forgot"; $("pw").disabled = m === "forgot"; $("pw").value = ""; $("pw").autocomplete = ac || "off";
+  const alt = (label, to) => { const x = mk("button", label, "soft"); x.type = "button"; x.onclick = () => openAuth(to, m === "up" || to === "up" ? $("authP").textContent : ""); return x; };
+  $("authAlt").replaceChildren(...(m === "in" ? [alt("Create an account", "up"), alt("Forgot password?", "forgot")] : m === "fresh" ? [] : [alt("I have an account", "in")])); $("authAlt").style.marginTop = "1rem"; if (!$("auth").open) $("auth").showModal();
+}
+const told = (t, p) => { $("authT").textContent = t; $("authP").textContent = p; $("authForm").hidden = true; $("authAlt").replaceChildren(); };
+$("authForm").onsubmit = async e => {
+  e.preventDefault(); const email = $("email").value.trim(), password = $("pw").value; $("authErr").textContent = ""; $("authGo").disabled = true;
   try {
-    [card.x, card.y] = freeSpot((steps.length ? 190 : 0) + 170 + Math.ceil(card.message.length / 20) * 26 + (card.link ? 50 : 0));
-    const token = crypto.randomUUID(), id = await store.add(card, token);
-    tokens[id] = token; save("wall-tokens", tokens);
-    $("msg").value = $("link").value = ""; steps = []; redraw(); tab("draw"); $("dlg").close();
-    await refresh();
-    wall.get(id)?.node.scrollIntoView({ block: "center", inline: "center" });
-    toast(view === "board" ? "It's up! Drag the black bar to move your card." : "It's up!");
-  } catch (x) { console.error(x); fail("That didn't post. Your card is still here, so try again."); }
-  finally { $("send").disabled = false; }
+    if (mode === "in") { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw error; $("auth").close(); await arrived(); }
+    if (mode === "up") { const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: HOME } }); if (error) throw error; if (data.session) { $("auth").close(); await arrived(); } else told("Check your email", `We sent a link to ${email}. Open it on this device to finish.`); }
+    if (mode === "forgot") { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: HOME }); if (error) throw error; told("Check your email", `If ${email} has an account, a reset link is on its way.`); }
+    if (mode === "fresh") { const { error } = await sb.auth.updateUser({ password }); if (error) throw error; $("auth").close(); toast("Password saved."); await arrived(); }
+  } catch (x) { console.error(x); $("authErr").textContent = { invalid_credentials: "That email and password don't match.", email_not_confirmed: "Open the link in your email first.", user_already_exists: "You already have an account. Sign in instead.", weak_password: "Pick a longer or less common password.", over_email_send_rate_limit: "Too many emails were sent just now. Try again in an hour.", same_password: "That's your current password. Pick a new one." }[x.code] || "That didn't work. Check the details and try again."; }
+  $("authGo").disabled = false;
 };
-
-/* ---------- Host mode: add #host to the address ---------- */
-async function checkHost() { const { data: { session } } = await sb.auth.getSession(); return session ? !!await rpc("is_host") : false; }
-$("loginForm").onsubmit = async e => {
-  e.preventDefault(); $("loginErr").textContent = "";
-  try {
-    const { error } = await sb.auth.signInWithPassword({ email: $("email").value, password: $("pw").value });
-    if (error) throw error;
-    if (!await checkHost()) throw new Error("Signed in, but this account isn't in the hosts table.");
-    location.replace(location.pathname);
-  } catch (x) { $("loginErr").textContent = x.message; }
-};
-
-/* ---------- Start ---------- */
-$("title").textContent = `Happy birthday, ${C.name}!`;
-document.title = `${C.name}'s birthday wall`;
-let sub = "Leave a doodle, a note or a song.";
-if (C.birthday) {
-  const [y, m, d] = C.birthday.split("-").map(Number), now = new Date();
-  const days = Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
-  if (days >= 0) sub = (days === 0 ? "It's today! " : days === 1 ? "One day to go. " : `${days} days to go. `) + sub;
+function nav() { $("navWalls").hidden = !user; $("navAccount").textContent = user ? "Account" : "Sign in"; }
+$("navAccount").onclick = () => { if (!user) return openAuth("in"); $("accE").textContent = `Signed in as ${user.email}`; $("account").showModal(); };
+$("navWalls").onclick = () => { closeSetup(); goHome(); }; $("home").onclick = e => { e.preventDefault(); closeSetup(); goHome(); };
+$("signOut").onclick = async () => { await sb.auth.signOut(); user = null; nav(); $("account").close(); goHome(); };
+$("delAcc").onclick = () => { $("account").close(); ask("Delete your account?", "Your account, every wall you own and all their wishes will be gone for good.", "Delete everything", async () => { await rpc("delete_account"); await sb.auth.signOut({ scope: "local" }); user = null; nav(); goHome(); toast("Your account is deleted."); }); };
+async function myWalls() {
+  $("mineBox").hidden = true; if (!user) return; let list; try { list = await rpc("my_walls"); } catch (e) { return toast(why(e)); } $("mineBox").hidden = !list.length;
+  $("mineList").replaceChildren(...list.map(w => { const li = mk("li"), a = mk("a", `${w.name}'s wall`), d = mk("button", "Delete", "soft"); a.href = `${HOME}?w=${w.slug}`; d.setAttribute("aria-label", `Delete ${w.name}'s wall`); d.onclick = () => ask(`Delete ${w.name}'s wall?`, `The wall and its ${w.total} ${w.total === 1 ? "wish" : "wishes"} will be gone for good.`, "Delete wall", async () => { await rpc("delete_wall", { p_slug: w.slug }); await myWalls(); }); li.append(a, mk("span", `${w.total} ${w.total === 1 ? "wish" : "wishes"}`), d); return li; }));
 }
-$("sub").textContent = live ? sub : sub + " (Preview: cards stay in this browser.)";
-pickTool("pen"); pickInk(0); pickSize(12); tab("draw"); redesign(); redraw(); setView(view);
-try {
-  if (live) {
-    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
-    sb = createClient(C.supabaseUrl, C.supabaseKey);
-    host = await checkHost().catch(() => false);
-    if (location.hash === "#host" && !host) $("login").showModal();
-    setInterval(() => { if (!document.hidden) refresh(); }, 8000);
-  }
-  await refresh(); if (view === "board") centre();
-} catch (e) { console.error(e); $("empty").replaceChildren(el("strong", "The wall didn't load"), "Check your connection, then refresh."); }
+$("report").onclick = () => $("reportDlg").showModal();
+$("reportForm").onsubmit = async e => { e.preventDefault(); const t = $("repW").value.trim(); if (!t) return; try { await rpc("report_wall", { p_slug: S.slug, p_reason: t }); $("repW").value = ""; $("reportDlg").close(); toast("Thanks. We'll take a look."); } catch (x) { toast(why(x)); } };
+
+/* ---------- Birthday link, and starting up ---------- */
+async function claim(token) {
+  let info; try { info = await rpc("claim_info", { p_token: token }); } catch (e) { why(e); return dead("That didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); }
+  const forget = () => { localStorage.removeItem("wall-claim"); goHome(); };
+  if (!info) return dead("This link no longer works", "Someone may have made a newer one. Ask the friend who sent it.", "Go to the start", forget);
+  if (!info.open) { const [y, m, d] = info.date.split("-").map(Number); return dead("No peeking!", `This link opens on ${new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "long" })}. Keep it safe until then.`, "Go to the start", forget); }
+  dead(`Happy birthday, ${str(info.name, 30)}!`, "Your friends made you a wall full of wishes. Make it yours, then open them one by one.", "Make this wall mine", async () => {
+    save("wall-claim", token); if (!user) return openAuth("up", "Create an account so the wall is yours to keep.");
+    try { const slug = await rpc("claim_wall", { p_token: token }); localStorage.removeItem("wall-claim"); history.replaceState(null, "", `${HOME}?w=${slug}`); await loadWall(slug); } catch (e) { toast(why(e)); }
+  });
+}
+async function arrived() { // runs after every sign-in
+  user = (await sb.auth.getSession()).data.session?.user ?? null; nav(); if (!user) return;
+  const c = read("wall-claim", null); if (c) return claim(c);
+  if (read("wall-pending", false) && read(DRAFT, null)) { const k = read(DRAFT, null).kind === "surprise" ? "surprise" : "self"; begin(k); setup(2); return createWall(); }
+  if (S.slug) return loadWall(); go("start");
+}
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+sb.auth.onAuthStateChange((event, session) => { user = session?.user ?? null; nav(); if (event === "PASSWORD_RECOVERY") setTimeout(() => openAuth("fresh"), 0); });
+(async () => {
+  const hash = location.hash, token = hash.match(/^#claim=([0-9a-f]{64})$/)?.[1], slug = new URLSearchParams(location.search).get("w"), cameFromEmail = hash.includes("access_token="), bad = hash.includes("error_code=");
+  user = (await sb.auth.getSession()).data.session?.user ?? null; nav();
+  if (token) return claim(token); if (slug) return loadWall(slug); go("start");
+  if (bad) openAuth("in", "That email link has expired or was already used. Sign in, or ask for a new one."); else if (cameFromEmail && !hash.includes("type=recovery")) await arrived();
+})();

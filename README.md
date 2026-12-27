@@ -1,25 +1,23 @@
-# Birthday wall
+# Birthday Wall
 
-A shared board where friends leave a note, a doodle or a song link. No login needed to post.
+Make a birthday wall, send one link, and let friends fill it with notes, doodles, songs and memories. Wishes stay sealed until the day.
 
-- Draw with a pen, shapes and stamps; tap a doodle to watch it redraw itself
-- Design the card: colour, pattern, shape and lettering
-- Drag your own card anywhere, react to everyone else's
+- Friends need no account
+- Walls for yourself, or a surprise for a friend with a secret handover link
+- Design your own wall, cake and character
+- Optional quiz, time capsules, awards, recap and thank-you cards
 
-## Preview
+## How it works
 
-```
-python3 -m http.server 8437 --bind 127.0.0.1
-```
+A static site (`index.html`, `style.css`, `art.js`, `app.js`) talks to Supabase. There is no build step.
 
-Open http://127.0.0.1:8437. With no database set, cards stay in your browser.
+`supabase/schema.sql` creates the database. Visitors have no direct table access: every read and write goes through functions that decide what each person may see. `supabase/test.sql` checks those rules and undoes itself.
 
-## Go live
+## Run it yourself
 
-1. Create a Supabase project and run `schema.sql` in its SQL Editor.
-2. Put the project URL and the **public** (anon / publishable) key in `config.js`. Never commit the secret key.
-3. Host the folder on any static host, such as GitHub Pages.
+1. Create a Supabase project and run `supabase/schema.sql` in the SQL Editor.
+2. Put your project URL and **publishable** key in `config.js`, and the URL in the Content-Security-Policy tag in `index.html`. Never commit the secret key.
+3. In Supabase, set Authentication > URL Configuration > Site URL to your site's address.
+4. Serve the folder: `python3 -m http.server 8437 --bind 127.0.0.1`
 
-To moderate, add a user under Authentication, then run
-`insert into public.hosts values ('USER-ID');`. Open the site with `#host` at the end and sign in.
-Authors can move and delete their own cards from the browser they posted with.
+Reports from visitors land in the `reports` table.

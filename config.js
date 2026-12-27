@@ -1,7 +1,2 @@
-// Everything you may want to change lives here.
-window.WALL = {
-  name: "Pritha",
-  birthday: "",        // "YYYY-MM-DD" shows a countdown; empty hides it
-  supabaseUrl: "",     // Empty = preview mode, cards stay in this browser only
-  supabaseKey: ""      // The PUBLIC (anon / publishable) key. Never the secret / service_role key.
-};
+// Both values are public by design. The secret key must never appear in this repo.
+window.SITE = { url: "https://ehpejrksjzwjuebdgwoj.supabase.co", key: "sb_publishable_gykVFmhofs0RDY7ptOsO0A_VjXfp7Qp" };
