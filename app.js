@@ -17,7 +17,7 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 const soon = () => { const d = new Date(); d.setDate(d.getDate() + 12); return iso(d); };
 const own = (o, k, d) => typeof k === "string" && Object.hasOwn(o, k) ? k : d, str = (v, n) => typeof v === "string" ? v.slice(0, n) : "", num = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 const hue = (v, d) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: false, qs: [0, 1, 2].map(() => ({ q: "", a: ["", "", ""], r: 0 })) });
-const newChar = o => ({ build: "soft", skin: 2, eyes: "brown", hair: "short", hairColor: 0, face: "happy", outfit: "#ffc933", clothes: "tee", hold: "none", extras: [], ...o });
+const newChar = o => ({ skin: 2, eyes: "brown", hair: "short", hairColor: 0, face: "happy", brows: "medium", beard: "none", blush: "none", lips: "none", outfit: "#ffc933", clothes: "tee", hold: "none", extras: [], ...o });
 const newPet = () => ({ pet: "none", coat: "white", marks: "plain", ears: "floppy", collar: "#e2405c", fin: "orange", petName: "" });
 const blankWall = kind => ({ kind, name: "", date: soon(), age: "", showAge: true, title: TITLES[0], font: "round", theme: "berry", mood: "sweet",
   look: { color: "berry", pattern: "hearts", mode: "soft", size: 1, hang: "flags" }, cake: { flavour: "strawberry", icing: "cream", topping: "berries", tiers: 1, sprinkles: true },
@@ -26,7 +26,9 @@ const emptyWish = o => ({ id: "", n: "", kind: "note", m: "", paper: "yellow", s
 
 const MAXFACTS = 10;
 /* Walls and wishes come from strangers. Keep only values the drawings know. */
-const cleanChar = m => ({ build: own(BUILDS, m.build, "soft"), skin: num(m.skin, 0, SKINS.length - 1, 2), eyes: own(EYES, m.eyes, "brown"), hair: own(HAIRS, m.hair, "short"), hairColor: num(m.hairColor, 0, HAIRCOLORS.length - 1, 0), face: own(FACES, m.face, "happy"), outfit: hue(m.outfit, "#ffc933"), clothes: own(CLOTHES, m.clothes, "tee"), hold: own(HOLDS, m.hold, "none"), extras: (Array.isArray(m.extras) ? m.extras : []).filter(e => own(EXTRAS, e, "")).slice(0, 12) });
+// Characters saved before these choices existed kept their beard in extras and always had a little blush
+const oldBeard = m => Array.isArray(m.extras) && ["beard", "goatee", "moustache", "stubble"].find(b => m.extras.includes(b)) || "none";
+const cleanChar = m => ({ skin: num(m.skin, 0, SKINS.length - 1, 2), eyes: own(EYES, m.eyes, "brown"), hair: own(HAIRS, m.hair, "short"), hairColor: num(m.hairColor, 0, HAIRCOLORS.length - 1, 0), face: own(FACES, m.face, "happy"), brows: own(BROWS, m.brows, m.build === "strong" ? "thick" : "medium"), beard: own(BEARDS, m.beard, oldBeard(m)), blush: own(BLUSH, m.blush, "light"), lips: own(LIPS, m.lips, "none"), outfit: hue(m.outfit, "#ffc933"), clothes: own(CLOTHES, m.clothes, "tee"), hold: own(HOLDS, m.hold, "none"), extras: (Array.isArray(m.extras) ? m.extras : []).filter(e => own(EXTRAS, e, "")).slice(0, 12) });
 const cleanPet = m => ({ pet: own(PETS, m.pet, "none"), coat: own(COATS, m.coat, "white"), marks: own(MARKS, m.marks, "plain"), ears: m.ears === "pointy" ? "pointy" : "floppy", collar: m.collar === "none" ? "none" : hue(m.collar, "#e2405c"), fin: own(FINS, m.fin, "orange"), petName: str(m.petName, 20) });
 const cleanMini = m => m && typeof m === "object" && !Array.isArray(m) ? cleanChar(m) : null;
 function cleanWall(r) {
@@ -275,26 +277,29 @@ function characterEditor(box, who, after, skinBox = box) {
   const add = (key, title, cls, items, draw, get = () => who()[key], set = v => who()[key] = v) => { const e = mk("div", "", cls); e.id = `${box}-${key}`; $(key === "skin" ? skinBox : box).append(mk("h3", title), e); group(e.id, items, get, set, draw, after); return e; };
   // Only one hat and one pair of glasses at a time
   const wear = v => { const same = [FULLHATS, Object.keys(EYEWEAR)].find(l => l.includes(v)) ?? []; who().extras = toggle(who().extras.filter(x => x === v || !same.includes(x)), v, 12); }, worn = () => who().extras;
-  add("skin", "Skin", "sw", SKINS.map((c, i) => [i, `Skin tone ${i + 1}`]), swatch(v => SKINS[v])); add("build", "Face shape", "pill", named(BUILDS)); add("eyes", "Eyes", "sw", named(EYES), swatch(v => EYES[v][1])); add("face", "Expression", "pill", named(FACES));
-  add("hair", "Hair", "pill", named(HAIRS)); add("hairColor", "Hair colour", "sw", HAIRCOLORS.map((c, i) => [i, `Colour ${i + 1}`]), swatch(v => HAIRCOLORS[v]));
+  add("skin", "Skin", "sw", SKINS.map((c, i) => [i, `Skin tone ${i + 1}`]), swatch(v => SKINS[v])); add("eyes", "Eyes", "sw", named(EYES), swatch(v => EYES[v][1])); add("face", "Expression", "pill", named(FACES));
+  for (const [len, keys] of Object.entries(HAIRLENGTHS)) add("hair" + len, `${len} hair`, "pill", keys.map(k => [k, HAIRS[k][0]]), undefined, () => who().hair, v => who().hair = v);
+  add("hairColor", "Hair colour", "sw", HAIRCOLORS.map((c, i) => [i, `Colour ${i + 1}`]), swatch(v => HAIRCOLORS[v]));
+  add("brows", "Eyebrows", "pill", named(BROWS)); add("beard", "Facial hair", "pill", named(BEARDS)); add("blush", "Blush", "pill", named(BLUSH));
+  add("lashes", "Lashes", "pill", [[false, "No lashes"], [true, "Lashes"]], undefined, () => worn().includes("lashes"), v => { if (v !== worn().includes("lashes")) wear("lashes"); });
+  add("lips", "Lipstick", "pill", named(LIPS), (b, v, l) => { if (LIPS[v][1]) { const i = mk("i", "", "dot"); i.style.background = LIPS[v][1]; b.append(i); } b.append(l); });
   add("clothes", "Clothes", "pill", named(CLOTHES)); anyColour(add("outfit", "Clothes colour", "sw", DYES, swatch(v => v)).id, "#ff9ecb", v => who().outfit = v, after);
   add("hold", "Holding", "pill", named(HOLDS)); add("headwear", "On the head", "pill", named(HEADWEAR), undefined, worn, wear); add("eyewear", "Glasses", "pill", named(EYEWEAR), undefined, worn, wear);
-  add("extras", "Accessories and details", "pill", named(EXTRAS).filter(([k]) => !HEADWEAR[k] && !EYEWEAR[k]), undefined, worn, wear);
+  add("extras", "Accessories and details", "pill", named(EXTRAS).filter(([k]) => !HEADWEAR[k] && !EYEWEAR[k] && k !== "lashes"), undefined, worn, wear);
 }
-// Shuffles the look. Skin tone and personal details such as a beard or wheelchair stay as chosen.
-const BEARDS = ["stubble", "goatee", "beard", "moustache"], KEEP = ["freckles", "bindi", ...BEARDS, "aid", "chair"];
-const LOOKS = {
-  guy: { hair: ["short", "side", "quiff", "buzz", "fade", "slick", "shortcurls", "manbun", "curly", "afro", "locs", "none"], clothes: ["tee", "striped", "polo", "shirt", "hoodie", "jumper", "denim", "leather", "suit"], head: ["hat", "crown", "beanie", "cap", "headphones"], eye: ["glasses", "square", "shades"], neck: ["muffler", "bowtie", "studs"], hold: Object.keys(HOLDS) },
-  girl: { hair: ["bob", "wavybob", "long", "wavy", "curly", "longcurls", "afro", "puffs", "bun", "spacebuns", "braids", "locs", "ponytail", "pigtails"], clothes: Object.keys(CLOTHES), head: Object.keys(HEADWEAR), eye: Object.keys(EYEWEAR), neck: ["studs", "hoops", "pearls", "chain", "muffler"], hold: Object.keys(HOLDS) }
-};
-function shuffle(c, kind = any(["guy", "girl"])) {
-  const L = LOOKS[kind], guy = kind === "guy", kept = c.extras.filter(x => KEEP.includes(x) && (guy || !BEARDS.includes(x)));
-  const maybe = (chance, list) => Math.random() < chance ? [any(list)] : [];
-  Object.assign(c, { build: guy ? "strong" : "soft", eyes: any(Object.keys(EYES)), hair: any(L.hair), hairColor: Math.random() < .8 ? any([0, 0, 1, 1, 2, 3, 4]) : Math.floor(Math.random() * HAIRCOLORS.length), face: any(Object.keys(FACES)), clothes: any(L.clothes), outfit: any(DYES)[0], hold: Math.random() < .6 ? any(L.hold) : "none",
-    extras: [...kept, ...(guy && !kept.some(x => BEARDS.includes(x)) ? maybe(.5, BEARDS) : guy ? [] : maybe(.5, ["lashes"])), ...maybe(.45, L.head), ...maybe(.3, L.eye), ...maybe(.35, L.neck)] });
-  return c;
+// Shuffles the look. Skin tone, freckles, bindi, hearing aid and wheelchair stay as chosen.
+const KEEP = ["freckles", "bindi", "aid", "chair"];
+// Two sets, so a random look hangs together. Nothing in the editor is limited to one of them.
+const LOOKS = [
+  { hair: ["short", "side", "quiff", "buzz", "fade", "slick", "shortcurls", "manbun", "curly", "afro", "locs", "none"], clothes: ["tee", "striped", "polo", "shirt", "hoodie", "jumper", "denim", "leather", "suit"], head: ["hat", "crown", "beanie", "cap", "headphones"], eye: ["glasses", "square", "shades"], neck: ["muffler", "bowtie", "studs"], beard: ["none", "none", "stubble", "moustache", "goatee", "beard"], brows: ["medium", "thick"], blush: ["none", "none", "light"], lips: ["none"], lashes: 0 },
+  { hair: ["short", ...HAIRLENGTHS.Medium.filter(h => h !== "manbun"), ...HAIRLENGTHS.Long], clothes: Object.keys(CLOTHES), head: Object.keys(HEADWEAR), eye: Object.keys(EYEWEAR), neck: ["studs", "hoops", "pearls", "chain", "muffler"], beard: ["none"], brows: ["thin", "medium"], blush: Object.keys(BLUSH), lips: ["none", "none", ...Object.keys(LIPS)], lashes: .6 }
+];
+function shuffle(c) {
+  const L = any(LOOKS), maybe = (chance, list) => Math.random() < chance ? [any(list)] : [];
+  return Object.assign(c, { eyes: any(Object.keys(EYES)), hair: any(L.hair), hairColor: Math.random() < .8 ? any([0, 0, 1, 1, 2, 3, 4]) : Math.floor(Math.random() * HAIRCOLORS.length), face: any(Object.keys(FACES)), brows: any(L.brows), beard: any(L.beard), blush: any(L.blush), lips: any(L.lips), clothes: any(L.clothes), outfit: any(DYES)[0], hold: Math.random() < .6 ? any(Object.keys(HOLDS)) : "none",
+    extras: [...c.extras.filter(x => KEEP.includes(x)), ...maybe(L.lashes, ["lashes"]), ...maybe(.45, L.head), ...maybe(.3, L.eye), ...maybe(.35, L.neck)] });
 }
-characterEditor("meEdit", () => W().me, change); for (const [id, kind] of [["meGuy", "guy"], ["meGirl", "girl"], ["surprise"]]) $(id).onclick = () => { shuffle(W().me, kind); change(); };
+characterEditor("meEdit", () => W().me, change); $("surprise").onclick = () => { shuffle(W().me); change(); showPicked(); };
 let petSlot = 0; const pet = () => petSlot ? W().me.pet2 : W().me;
 group("petSlot", [[0, "First pet"], [1, "Second pet"]], () => petSlot, v => petSlot = v); group("pet", named(PETS), () => pet().pet, v => pet().pet = v);
 group("coat", named(COATS), () => pet().coat, v => pet().coat = v, swatch(v => COATS[v][1])); group("marks", named(MARKS), () => pet().marks, v => pet().marks = v); group("ears", [["floppy", "Floppy"], ["pointy", "Pointy"]], () => pet().ears, v => pet().ears = v); group("fin", named(FINS), () => pet().fin, v => pet().fin = v, swatch(v => FINS[v][1]));
@@ -319,7 +324,7 @@ group("wStick", named(PIC), () => D.stickers, v => D.stickers = toggle(D.sticker
 group("wTreat", named(TREATS), () => D.treat, v => D.treat = v, (b, v) => b.innerHTML = svg(TREATS[v][1](16, 28), "2 0 28 32"), draft);
 characterEditor("miniEdit", () => D.mini ?? NOBODY, draft, "miniSkin");
 $("miniAdd").onclick = () => { D.mini = shuffle(newChar()); // the skin picker sits right beside it, so nobody is handed a random skin tone
-  draft(); $("miniMix").focus(); }; for (const [id, kind] of [["miniGuy", "guy"], ["miniGirl", "girl"], ["miniMix"]]) $(id).onclick = () => { shuffle(D.mini, kind); draft(); }; $("miniOff").onclick = () => { D.mini = null; draft(); $("miniAdd").focus(); };
+  draft(); $("miniMix").focus(); }; $("miniMix").onclick = () => { shuffle(D.mini); draft(); }; $("miniOff").onclick = () => { D.mini = null; draft(); $("miniAdd").focus(); };
 $("wCap").onchange = () => { D.capsule = $("wCap").checked; draft(); };
 $("wDrop").onclick = () => { D.art.push({ c: pen, k: tool === "pen" ? any(Object.keys(STAMPS)) : tool, x: 80 + Math.floor(Math.random() * 480), y: 80 + Math.floor(Math.random() * 280), r: 60 }); draft(); };
 group("wPens", PENS.map((c, i) => [i, `Pen colour ${i + 1}`]), () => pen, v => pen = v, swatch(v => PENS[v]), draft); group("wTools", [["pen", "Pen"], ...Object.keys(STAMPS).map(k => [k, k[0].toUpperCase() + k.slice(1)])], () => tool, v => tool = v, null, draft);
