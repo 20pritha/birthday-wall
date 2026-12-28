@@ -16,7 +16,7 @@ const IDEAS = { note: ["The first thing I noticed about you was…", "This year,
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const soon = () => { const d = new Date(); d.setDate(d.getDate() + 12); return iso(d); };
 const own = (o, k, d) => typeof k === "string" && Object.hasOwn(o, k) ? k : d, str = (v, n) => typeof v === "string" ? v.slice(0, n) : "", num = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
-const hue = (v, d) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d, NO_QUIZ = () => ({ on: false, qs: [0, 1, 2].map(() => ({ q: "", a: ["", "", ""], r: 0 })) });
+const hue = (v, d) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d, MAXQS = 10, newQ = () => ({ q: "", a: ["", "", ""], r: 0 }), NO_QUIZ = () => ({ on: false, qs: [newQ(), newQ(), newQ()] });
 const newChar = o => ({ skin: 2, eyes: "brown", hair: "short", hairColor: 0, face: "happy", brows: "medium", beard: "none", blush: "light", lips: "none", outfit: "#ffc933", clothes: "tee", hold: "none", extras: [], ...o });
 const newPet = () => ({ pet: "none", coat: "white", marks: "plain", ears: "floppy", collar: "#e2405c", fin: "orange", petName: "" });
 const blankWall = kind => ({ kind, name: "", date: soon(), age: "", showAge: true, title: TITLES[0], font: "round", theme: "berry", mood: "sweet",
@@ -33,7 +33,7 @@ const cleanPet = m => ({ pet: own(PETS, m.pet, "none"), coat: own(COATS, m.coat,
 const cleanMini = m => m && typeof m === "object" && !Array.isArray(m) ? cleanChar(m) : null;
 function cleanWall(r) {
   const d = blankWall("self"), x = r.design || {}, l = x.look || {}, c = x.cake || {}, m = x.me || {}, q = r.quiz || {};
-  const quiz = NO_QUIZ(); quiz.on = q.on === true; if (Array.isArray(q.qs)) quiz.qs = r.owner ? quiz.qs.map((z, i) => ({ q: str(q.qs[i]?.q, 80), a: [0, 1, 2].map(j => str(q.qs[i]?.a?.[j], 40)), r: num(q.qs[i]?.r, 0, 2, 0) })) : q.qs.slice(0, 3).map(z => ({ q: str(z?.q, 80), a: [0, 1, 2].map(j => str(z?.a?.[j], 40)) }));
+  const quiz = NO_QUIZ(); quiz.on = q.on === true; if (Array.isArray(q.qs)) quiz.qs = r.owner ? Array.from({ length: Math.min(MAXQS, Math.max(3, q.qs.length)) }, (_, i) => ({ q: str(q.qs[i]?.q, 80), a: [0, 1, 2].map(j => str(q.qs[i]?.a?.[j], 40)), r: num(q.qs[i]?.r, 0, 2, 0) })) : q.qs.slice(0, MAXQS).map(z => ({ q: str(z?.q, 80), a: [0, 1, 2].map(j => str(z?.a?.[j], 40)) }));
   return { kind: r.kind, name: str(r.name, 30), date: r.date, age: r.age ? String(r.age) : "", showAge: x.showAge !== false, title: str(x.title, 60) || d.title, font: own(FONTS, x.font, "round"), theme: own(THEMES, x.theme, ""), mood: own(MOODS, x.mood, "sweet"), quiz,
     look: { color: own(COLORS, l.color, "") || hue(l.color, "berry"), pattern: own(PIC, l.pattern, "") || own(PLAIN, l.pattern, "hearts"), mode: l.mode === "bright" ? "bright" : "soft", size: num(l.size, 0, 2, 1), hang: ["lights", "none"].includes(l.hang) ? l.hang : own(PIC, l.hang, "flags") },
     cake: { flavour: own(FLAVOURS, c.flavour, "vanilla"), icing: own(ICINGS, c.icing, "cream"), topping: own(TOPPINGS, c.topping, "cherries"), sprinkles: c.sprinkles === true },
@@ -477,12 +477,17 @@ $("awardNone").onclick = () => { $("award").close(); setWish(prize.w, { award: "
 /* Birthday quiz */
 const quizQs = () => S.wall.quiz.qs.filter(q => q.q.trim() && (q.r === undefined || q.a[q.r].trim()) && q.a.filter(a => a.trim()).length > 1);
 bind("fQuiz", () => W().quiz.on, v => W().quiz.on = v);
-[0, 1, 2].forEach(i => {
+// Every question box is built once; only as many as the quiz has are shown
+Array.from({ length: MAXQS }, (_, i) => {
   const fs = mk("fieldset", "", "qset"), input = (id, label, max) => { const e = mk("input", "", "f"); e.id = id; e.maxLength = max; e.setAttribute("aria-label", label); return e; };
   fs.append(mk("legend", `Question ${i + 1}`), input(`q${i}`, `Question ${i + 1}`, 80));
   [0, 1, 2].forEach(j => { const row = mk("div", "", "qrow"), rad = mk("input"); rad.type = "radio"; rad.name = `right${i}`; rad.setAttribute("aria-label", `Answer ${j + 1} is right`); rad.onchange = () => { W().quiz.qs[i].r = j; change(); }; syncs.push(() => rad.checked = W().quiz.qs[i]?.r === j); row.append(rad, input(`q${i}a${j}`, `Question ${i + 1}, answer ${j + 1}`, 40)); fs.append(row); });
+  const x = mk("button", "Remove question", "soft"); x.type = "button"; x.setAttribute("aria-label", `Remove question ${i + 1}`); x.onclick = () => { W().quiz.qs.splice(i, 1); change(); $(`q${Math.min(i, W().quiz.qs.length - 1)}`).focus(); }; fs.append(x);
+  syncs.push(() => { const n = W().quiz.qs.length; fs.hidden = i >= n; x.hidden = n <= 3; });
   $("quizEdit").append(fs); bind(`q${i}`, () => W().quiz.qs[i]?.q ?? "", v => W().quiz.qs[i].q = v); [0, 1, 2].forEach(j => bind(`q${i}a${j}`, () => W().quiz.qs[i]?.a[j] ?? "", v => W().quiz.qs[i].a[j] = v));
 });
+syncs.push(() => $("addQ").hidden = W().quiz.qs.length >= MAXQS);
+$("addQ").onclick = () => { const q = W().quiz.qs; if (q.length >= MAXQS) return; q.push(newQ()); change(); $(`q${q.length - 1}`).focus(); };
 function playQuiz() {
   const qs = S.wall.quiz.qs, body = $("quizBody"), picks = []; let name = D.n.trim(); $("quizT").textContent = `How well do you know ${nameOf()}?`;
   const finish = async () => {
