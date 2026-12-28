@@ -136,9 +136,9 @@ function ask(title, text, label, act) { $("sureT").textContent = title; $("sureP
 function envEl(w, tag = "div") { const e = mk(tag, "", "env"); if (w.capsule && isDay()) { e.classList.add("lock"); e.dataset.when = niceDate(1); } e.style.setProperty("--p", PAPERS[w.paper][1] === "#ffffff" ? "#fdf3e4" : PAPERS[w.paper][1]); const i = mk("i"); i.innerHTML = svg(PIC.hearts[1]("#fff")); e.append(i, mk("span", `From ${w.n}`, "from")); if (w.mini) { e.classList.add("has"); e.append(miniEl(w)); } return e; }
 
 /* Drawing the page */
-// Every cake starts with one layer. Each number of wishes listed here adds another.
-const GROWS = [1, 3, 6, 10, 15];
-function myCake() { const t = S.treats; return cakeSvg({ ...S.wall.cake, tiers: 1 + GROWS.filter(n => t.length >= n).length }, S.wall.age, S.wall.showAge, t); }
+// Every cake starts with one layer and gets another for every 4 wishes, up to 6 so it still fits on a phone.
+const layers = wishes => Math.min(6, 1 + Math.floor(wishes / 4));
+function myCake() { const t = S.treats; return cakeSvg({ ...S.wall.cake, tiers: layers(t.length) }, S.wall.age, S.wall.showAge, t); }
 const MOODS = {
   sweet: ["Sweet", "Leave a wish", "They'd love to hear from you", ["The first thing I noticed about you was…", "You make life better by…", "Thank you for the time you…"]],
   funny: ["Funny", "Roast them gently", "Be nice. Ish.", ["Nobody else would ever…", "I have photo evidence that you…", "This year, please stop…"]],
