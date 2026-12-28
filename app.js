@@ -76,7 +76,13 @@ const persist = () => { if (!document.body.classList.contains("setup")) return; 
 // An open dialog covers the page, so the message has to sit inside it
 let tt; const toast = t => { ([...document.querySelectorAll("dialog[open]")].at(-1) || document.body).append($("toast")); $("toast").textContent = t; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 3200); };
 const nameOf = () => S.wall.name.trim() || "you";
-const titleText = () => S.wall.title.replaceAll("{name}", S.wall.name.trim() || "…");
+const withName = t => t.replaceAll("{name}", () => S.wall.name.trim() || "…"), titleText = () => withName(S.wall.title);
+// Remember where the name sits in a typed title, so it follows a later change of name
+function keepName(text) {
+  const n = S.wall.name.trim(); if (!n) return text;
+  const t = text.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{M}\\p{N}])`, "gu"), "$1{name}");
+  return t.length <= 60 ? t : text;
+}
 const dateOf = () => { const [y, m, d] = (S.wall.date || soon()).split("-").map(Number); return new Date(y, m - 1, d); };
 const niceDate = (plus = 0) => { const d = dateOf(); d.setFullYear(d.getFullYear() + plus); return d.toLocaleDateString(undefined, { day: "numeric", month: "long", ...(plus && { year: "numeric" }) }); };
 const slug = () => S.slug || "party", wallLink = () => `${HOME}?w=${S.slug}`;
@@ -253,7 +259,7 @@ function factRows() { // one row per thing, rebuilt only when the number of rows
   [...box.children].forEach((row, i) => { row.lastChild.hidden = list.length <= 3; if (document.activeElement !== row.firstChild) row.firstChild.value = list[i]; });
 }
 syncs.push(factRows); $("addFact").onclick = () => { if (W().me.facts.length >= MAXFACTS) return; W().me.facts.push(""); change(); $("factList").lastChild.firstChild.focus(); };
-bind("fTitle", () => titleText(), v => W().title = v);
+bind("fTitle", () => titleText(), v => W().title = keepName(v));
 const themeLook = t => { const [color, pattern, mode, size, hang] = THEMES[t][1]; return { color, pattern, mode, size, hang }; };
 const themeBtns = group("themes", named(THEMES), () => W().theme, t => { const [flavour, icing, topping] = THEMES[t][2]; Object.assign(W(), { theme: t, look: themeLook(t), font: THEMES[t][3] }); Object.assign(W().cake, { flavour, icing, topping }); }, (b, v, l) => b.append(mk("i"), l));
 const tile = (e, look, k = .42) => { const [u, w, h] = wallTile(look); e.style.cssText = `background:${palette(look)[1]} url("${u}") 0 0/${w * k}px ${h * k}px`; };
@@ -306,7 +312,7 @@ group("petSlot", [[0, "First pet"], [1, "Second pet"]], () => petSlot, v => petS
 group("coat", named(COATS), () => pet().coat, v => pet().coat = v, swatch(v => COATS[v][1])); group("marks", named(MARKS), () => pet().marks, v => pet().marks = v); group("ears", [["floppy", "Floppy"], ["pointy", "Pointy"]], () => pet().ears, v => pet().ears = v); group("fin", named(FINS), () => pet().fin, v => pet().fin = v, swatch(v => FINS[v][1]));
 group("collar", [["none", "None"], ["#e2405c", "Red"], ["#2f7fd0", "Blue"], ["#4a9e5c", "Green"], ["#a26be0", "Purple"], ["#ffc933", "Yellow"]], () => pet().collar, v => pet().collar = v);
 group("mood", named(MOODS), () => W().mood, v => W().mood = v, (b, v, l) => b.append(mk("b", l), mk("span", moodHint[v]), mk("span", `Button friends tap: “${MOODS[v][1]}”`, "eg"), mk("span", `Idea they get: “${MOODS[v][3][0]}”`, "eg")));
-group("titles", TITLES.map(t => [t, t.replace(", {name}", "").replace("{name}", "…")]), () => W().title, v => W().title = v); group("fonts", named(FONTS), () => W().font, v => W().font = v, (b, v, l) => { b.textContent = l; b.style.fontFamily = `"${FONTS[v][1]}"`; b.style.fontWeight = FONTS[v][2]; });
+{ const bs = group("titles", TITLES.map(t => [t, t]), () => W().title, v => W().title = v); syncs.push(() => bs.forEach(([b, t]) => { const l = withName(t); if (b.textContent !== l) b.textContent = l; })); } group("fonts", named(FONTS), () => W().font, v => W().font = v, (b, v, l) => { b.textContent = l; b.style.fontFamily = `"${FONTS[v][1]}"`; b.style.fontWeight = FONTS[v][2]; });
 
 /* Leaving a wish */
 const NOBODY = newChar(), myMini = () => cleanMini(read("wall-mini", null)); // a friend's last mini is remembered on their device
