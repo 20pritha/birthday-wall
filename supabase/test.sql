@@ -60,5 +60,6 @@ set local role authenticated; select set_config('request.jwt.claims', '{"sub":"0
 select public.delete_account(); set local role anon;
 insert into r (what, ok) select 'deleting an account deletes its walls', public.get_wall(pg_temp.k('self')) is null;
 reset role;
+insert into r (what, ok) select 'quiz keeps 10 questions, not 11', jsonb_array_length(private.quiz_ready(jsonb_build_object('on', true, 'qs', (select jsonb_agg('{"q":"Q","a":["x","y",""],"r":0}'::jsonb) from generate_series(1, 11))))) = 10;
 select count(*) filter (where ok) || ' of ' || count(*) || ' passed' as result, coalesce(string_agg(what, '; ') filter (where ok is not true), 'none') as failed from r;
 rollback;
