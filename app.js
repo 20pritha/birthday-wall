@@ -189,6 +189,7 @@ function wallView() {
   } else if (owner) st.append(mk("strong", waiting ? `${waiting} ${waiting === 1 ? "wish is" : "wishes are"} waiting for you` : n ? "You've opened every wish" : "No wishes yet"), mk("span", maker ? "Send the birthday link from Share so they can open these themselves." : "You choose which ones everyone can see."), n ? partyRow() : "");
   else st.append(mk("strong", `${S.wishes.filter(w => w.pub).length} of ${n} wishes are on the wall`), mk("span", `${name} chooses which ones to share.`));
   if (!owner && S.wall.quiz.on && S.wall.quiz.qs.length && !S.later) { const b = mk("button", `How well do you know ${name}?`, "soft"), d = mk("div", "", "party"); b.onclick = playQuiz; d.append(b); st.append(d); }
+  if (owner && !draft && (S.scores.length || S.wall.quiz.on && quizQs().length)) { const b = mk("button", "Quiz leaderboard", "soft"), d = mk("div", "", "party"); b.onclick = openBoard; d.append(b); st.append(d); }
   const list = S.wishes.filter(w => locked(w) ? !printing : S.open && owner && !w.opened ? false : printing === "pub" ? w.pub : true);
   // Typing in the editor redraws the page, so notes are rebuilt only when something on them changed
   const key = JSON.stringify([palette(S.wall.look), S.wall.date, owner, S.open, list.map(w => [w.id, w.opened, w.pub, w.award])]);
@@ -503,14 +504,25 @@ Array.from({ length: MAXQS }, (_, i) => {
 });
 syncs.push(() => $("addQ").hidden = W().quiz.qs.length >= MAXQS);
 $("addQ").onclick = () => { const q = W().quiz.qs; if (q.length >= MAXQS) return; q.push(newQ()); change(); $(`q${q.length - 1}`).focus(); };
+// The first 10 names, then a button that shows everyone else
+function boardEl(scores) {
+  const ol = mk("ol", "", "board"), add = (x, i) => { const li = mk("li"); li.append(mk("b", `${i + 1}. ${x.n}`), mk("span", String(x.s))); ol.append(li); return li; };
+  scores.slice(0, 10).forEach(add); if (scores.length <= 10) return [ol];
+  const more = mk("button", `Show ${scores.length - 10} more`, "soft"); more.type = "button";
+  more.onclick = () => { const first = scores.slice(10).map((x, i) => add(x, i + 10))[0]; more.remove(); first.tabIndex = -1; first.focus(); };
+  return [ol, more];
+}
+function openBoard() {
+  const n = S.scores.length, of = quizQs().length; $("quizT").textContent = "Quiz leaderboard";
+  $("quizBody").replaceChildren(...n ? [mk("p", `${n} ${n === 1 ? "person has" : "people have"} played. The number is how many they got right${of ? ` out of ${of}` : ""}.`), ...boardEl(S.scores)] : [mk("p", "Nobody has played yet. Friends can start your quiz from your wall.")]); $("quiz").showModal();
+}
 function playQuiz() {
   const qs = S.wall.quiz.qs, body = $("quizBody"), picks = []; let name = D.n.trim(); $("quizT").textContent = `How well do you know ${nameOf()}?`;
   const finish = async () => {
     body.replaceChildren(mk("p", "Checking your answers…")); let r; try { r = await rpc("play_quiz", { p_slug: S.slug, p_name: name, p_device: device, p_answers: picks }); } catch (e) { body.replaceChildren(mk("p", why(e))); return; }
     S.scores = r.scores; const all = r.score === qs.length, marks = mk("ul", "", "board"); qs.forEach((q, i) => { const li = mk("li"); li.append(mk("b", q.q), mk("span", picks[i] === r.right[i] ? "Right!" : `It's ${q.a[r.right[i]]}`)); marks.append(li); });
-    const ol = mk("ol", "", "board"); r.scores.forEach((x, i) => { const li = mk("li"); li.append(mk("b", `${i + 1}. ${x.n}`), mk("span", String(x.s))); ol.append(li); });
     const b = mk("button", "Now leave a wish", "btn"); b.onclick = () => { $("quiz").close(); D.n = $("wName").value = name; openWish(); };
-    body.replaceChildren(mk("h3", `${r.score} of ${qs.length}. ${all ? "You know them inside out!" : r.score ? "Not bad at all." : "Time for a long catch-up."}`), marks, mk("h3", "Leaderboard"), ol, mk("p", "Only your first try counts here."), b); b.focus(); if (all) confetti();
+    body.replaceChildren(mk("h3", `${r.score} of ${qs.length}. ${all ? "You know them inside out!" : r.score ? "Not bad at all." : "Time for a long catch-up."}`), marks, mk("h3", "Leaderboard"), ...boardEl(r.scores), mk("p", "Only your first try counts here."), b); b.focus(); if (all) confetti();
   };
   const next = i => { if (i === qs.length) return finish(); const list = mk("div", "", "answers"); qs[i].a.forEach((a, j) => { if (!a.trim()) return; const b = mk("button", a); b.onclick = () => { picks[i] = j; next(i + 1); }; list.append(b); }); body.replaceChildren(mk("p", `Question ${i + 1} of ${qs.length}`), mk("h3", qs[i].q), list); list.firstChild?.focus(); };
   const form = mk("form"), lab = mk("label", "Your name"), inp = mk("input", "", "f"), b = mk("button", "Start", "btn"); inp.id = "quizName"; lab.htmlFor = "quizName"; inp.maxLength = 40; inp.required = true; inp.value = name; form.append(lab, inp, b); form.onsubmit = e => { e.preventDefault(); name = inp.value.trim(); if (name) next(0); };
