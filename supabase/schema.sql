@@ -86,7 +86,7 @@ create function private.quiz_ready(p jsonb) returns jsonb language sql immutable
 
 create function private.leaderboard(p_wall uuid) returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('n', name, 's', score) order by score desc, created_at), '[]'::jsonb)
-  from (select * from public.scores where wall_id = p_wall order by score desc, created_at limit 10) s $$;
+  from public.scores where wall_id = p_wall $$; -- play_quiz stops at 1000 a wall
 
 /* ---------- walls ---------- */
 create function public.create_wall(p jsonb) returns text language plpgsql security definer set search_path = '' as $$
