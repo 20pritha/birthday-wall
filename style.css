@@ -77,6 +77,7 @@ dialog{border:0;border-radius:6px;color:var(--ink);padding:1.3rem;width:min(480p
 .board{list-style:none;padding:0;margin:1rem 0}.board li{display:flex;justify-content:space-between;gap:1rem;padding:.5rem .2rem;border-bottom:2px dashed #3a223333}.board b{font-weight:600;overflow-wrap:anywhere}
 .calm .flame{animation:none}.calm .note,.calm .env{--r:0deg!important}
 #toast{position:fixed;z-index:30;left:50%;bottom:5.6rem;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:.6rem 1.2rem;margin:0;width:max-content;max-width:90vw}#toast:empty{display:none}
+#tip{position:fixed;z-index:25;transform:translate(-50%,-100%);background:var(--ink);color:#fff;border-radius:10px;padding:.35rem .8rem;font-weight:600;width:max-content;max-width:min(80vw,20rem);overflow-wrap:anywhere;text-align:center;pointer-events:none}
 .bit{position:fixed;top:-20px;width:11px;height:15px;pointer-events:none;z-index:25;animation:fall 2.8s linear forwards}@keyframes fall{to{transform:translate(var(--x),106vh) rotate(700deg)}}
 @media(min-width:900px){body.setup #page{margin-right:385px}body.setup .dock{display:none}}
 @media(max-width:899px){#panel{left:0;right:0;top:auto;bottom:0;width:auto;height:56vh;border-radius:16px 16px 0 0}body.setup #page{padding-bottom:60vh}.themes{display:flex;overflow-x:auto;padding:5px;margin:0 -5px}.themes button{flex:0 0 118px}body.setup .dock{display:none}}

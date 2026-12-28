@@ -138,6 +138,15 @@ function envEl(w, tag = "div") { const e = mk(tag, "", "env"); if (w.capsule && 
 /* Drawing the page */
 // Every cake starts with one layer and gets another for every 4 wishes, up to 6 so it still fits on a phone.
 const layers = wishes => Math.min(6, 1 + Math.floor(wishes / 4));
+// Who added each treat, in the same order as the treats. Left empty when some wishes are private, so a hidden name never shows.
+const givers = r => r.wishes.length === r.treats.length ? r.wishes.map(w => str(w.n, 40)).reverse() : [];
+const treatBy = i => S.givers?.[i] ? `${TREATS[S.treats[i]][0]} from ${S.givers[i]}` : "";
+let tipT; const hideTip = () => { clearTimeout(tipT); $("tip").hidden = true; };
+function showTip(el) {
+  const text = treatBy(el.dataset.treat), tip = $("tip"); hideTip(); if (!text) return false;
+  tip.textContent = text; tip.hidden = false; const r = el.getBoundingClientRect(), half = tip.offsetWidth / 2 + 8;
+  tip.style.left = `${Math.max(half, Math.min(document.documentElement.clientWidth - half, r.left + r.width / 2))}px`; tip.style.top = `${r.top - 6}px`; return true;
+}
 function myCake() { const t = S.treats; return cakeSvg({ ...S.wall.cake, tiers: layers(t.length) }, S.wall.age, S.wall.showAge, t); }
 const MOODS = {
   sweet: ["Sweet", "Leave a wish", "They'd love to hear from you", ["The first thing I noticed about you was…", "You make life better by…", "Thank you for the time you…"]],
@@ -161,7 +170,7 @@ function skin() {
   pg.backgroundImage = `var(--grain),url("${uri}")`; pg.backgroundSize = `220px,${w * k}px ${h * k}px`; pg.backgroundColor = p[1];
   $("flags").innerHTML = garland(L.hang, p); $("flags").style.height = L.hang === "none" ? "30px" : ""; }
   const f = FONTS[S.wall.font]; $("title").style.setProperty("--tf", `"${f[1]}",sans-serif`); $("title").style.setProperty("--tw", f[2]); $("title").textContent = titleText();
-  const c = myCake(); $("cakeArt").innerHTML = svg(c.body, c.box);
+  const c = myCake(); $("cakeArt").innerHTML = svg(c.body, c.box); hideTip(); $("cakeWho").textContent = S.treats.map((t, i) => treatBy(i)).filter(Boolean).join(", ");
   const m = S.wall.me; $("person").innerHTML = personSvg(cheering ? { ...m, face: "laugh" } : m, p[2]); const wide = $("person").firstChild.viewBox.baseVal.width; $("person").style.setProperty("--w", wide); $("person").setAttribute("aria-label", `Say hi to ${S.wall.name.trim() || "the birthday person"}`); document.body.classList.toggle("calm", S.wall.mood === "calm"); $("quizWho").textContent = S.wall.kind === "self" ? "you" : nameOf();
   const petNames = [m, m.pet2].filter(p => p.pet !== "none").map(p => p.petName.trim()).filter(Boolean);
   $("facts").replaceChildren(...[m.nick && `aka ${m.nick}`, ...m.facts.map(f => f.trim()), petNames.length && `${petNames.join(" and ")}${petNames.at(-1).endsWith("s") ? "'" : "'s"} human`, m.sign && starSign()].filter(Boolean).map(t => mk("span", t))); $("facts").parentElement.classList.toggle("many", $("facts").children.length > 4 || wide > 215);
@@ -203,7 +212,7 @@ async function loadWall(slug = S.slug, quiet, poll) {
   try { r = await rpc("get_wall", { p_slug: slug }); } catch (e) { why(e); if (run !== loads) return false; if (!quiet) dead("The wall didn't load", "Check your connection, then try again.", "Try again", () => location.reload()); return false; } finally { if (!poll) busy--; }
   const raw = iso(new Date()) + JSON.stringify(r); if (run !== loads || poll && (!idle() || raw === lastRaw)) return false; lastRaw = raw;
   if (!r) { dead("This wall isn't here", "The link may be cut off, or the wall was deleted.", "Make a birthday wall", goHome); return false; }
-  const first = S.slug !== slug; if (first && !document.querySelector("meta[name=robots]")) { const m = mk("meta"); m.name = "robots"; m.content = "noindex"; document.head.append(m); } S = { slug: r.slug, wall: cleanWall(r), wishes: r.wishes.map(cleanWish), scores: r.scores, treats: r.treats.map(t => own(TREATS, t, "cherries")), total: r.total, open: r.open, later: r.capsulesOpen, owner: r.owner, claimed: r.claimed }; S.saved = { name: S.wall.name, date: S.wall.date };
+  const first = S.slug !== slug; if (first && !document.querySelector("meta[name=robots]")) { const m = mk("meta"); m.name = "robots"; m.content = "noindex"; document.head.append(m); } S = { slug: r.slug, wall: cleanWall(r), wishes: r.wishes.map(cleanWish), scores: r.scores, treats: r.treats.map(t => own(TREATS, t, "cherries")), givers: givers(r), total: r.total, open: r.open, later: r.capsulesOpen, owner: r.owner, claimed: r.claimed }; S.saved = { name: S.wall.name, date: S.wall.date };
   screen = r.owner ? "owner" : "friend"; document.title = `${S.wall.name}'s birthday wall`; if (first) go(screen); else change();
   if (r.owner && r.open && r.total && !read("seen-" + r.slug, false) && (r.kind === "self" || r.claimed)) { $("curT").textContent = `It's your day, ${nameOf()}!`; $("curtain").className = ""; if (!$("curtain").open) $("curtain").showModal(); }
   return true;
@@ -211,7 +220,13 @@ async function loadWall(slug = S.slug, quiet, poll) {
 setInterval(() => { if (idle()) loadWall(S.slug, true, true); }, 30000);
 $("curB").onclick = () => { save("seen-" + S.slug, true); $("curtain").className = "go"; confetti(120); setTimeout(() => $("curtain").close(), 1350); };
 $("curtain").oncancel = () => save("seen-" + S.slug, true);
-$("cake").onclick = () => { const o = $("cake").classList.toggle("out"); $("cakeText").textContent = o ? "Light them again" : "Blow out the candles"; if (o) { confetti(); buzz([30, 40, 80]); } cheer(o); };
+// A mouse shows the name on hover. On a touch screen, tapping a treat shows it and leaves the candles alone.
+let touched = false; const treatAt = e => e.target.closest("[data-treat]");
+$("cake").onpointerdown = e => { touched = e.pointerType !== "mouse"; };
+$("cake").onpointerover = e => { if (e.pointerType !== "mouse") return; const t = treatAt(e); if (t) showTip(t); else hideTip(); };
+$("cake").onpointerleave = e => { if (e.pointerType === "mouse") hideTip(); };
+addEventListener("scroll", hideTip, { passive: true }); addEventListener("pointerdown", hideTip);
+$("cake").onclick = e => { const t = touched && treatAt(e); touched = false; if (t && showTip(t)) { tipT = setTimeout(hideTip, 3000); return; } const o = $("cake").classList.toggle("out"); $("cakeText").textContent = o ? "Light them again" : "Blow out the candles"; if (o) { confetti(); buzz([30, 40, 80]); } cheer(o); };
 
 /* Setup in three steps, with the real wall as the live preview */
 function setup(n) { step = n; document.body.classList.add("setup"); $("panel").hidden = false; $("panel").scrollTop = 0; show("wallpage"); if (screen === "start") screen = "owner"; change(); if (n === 3) fillShare($("step3").querySelector(".sharebox")); $("panelT").focus({ preventScroll: true }); }

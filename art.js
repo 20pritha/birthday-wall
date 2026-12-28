@@ -85,7 +85,7 @@ const FLAME = (x, y) => path(`M${x} ${y - 24}c9 12 9 22 0 24c-9-2-9-12 0-24z`, "
 // Each friend adds one treat; the newest ones that fit are shown.
 function cakeSvg(c, age, showAge, treats = []) {
   const n = c.tiers, W = 260, H = 300, plate = 278, th = n > 3 ? 46 : 52, shrink = n > 3 ? 120 / (n - 1) : 50, wide = i => 196 - i * shrink;
-  const rows = Array.from({ length: n }, (_, i) => Math.floor(wide(i) / 32)), queue = treats.slice(-rows.reduce((a, b) => a + b, 0));
+  const rows = Array.from({ length: n }, (_, i) => Math.floor(wide(i) / 32)), queue = treats.map((t, i) => [t, i]).slice(-rows.reduce((a, b) => a + b, 0));
   const body = FLAVOURS[c.flavour][1], ice = ICINGS[c.icing][1], digits = showAge && age ? String(age) : "";
   let s = oval(130, plate, 122, 13, "#ffffff") + oval(130, plate - 2, 108, 8, "#e9dfe6");
   const dot = ["#ff5f86", "#ffc933", "#5fb6e8", "#5aa469"];
@@ -97,7 +97,8 @@ function cakeSvg(c, age, showAge, treats = []) {
     for (let j = 0; j < k; j++) d += `q${-step / 2} ${j % 2 ? 15 : 25} ${-step} 0`;
     s += path(d + "z", mix(ice, "#2a1626", .28), 'transform="translate(0 2)" opacity=".55"') + path(d + "z", ice);
     const here = queue.splice(0, rows[i]);
-    here.forEach((t, j) => { if (TREATS[t]) s += TREATS[t][1](130 + (j - (here.length - 1) / 2) * 30, y + th - 3); });
+    // The clear box makes each treat easier to point at or tap
+    here.forEach(([t, at], j) => { const tx = 130 + (j - (here.length - 1) / 2) * 30; if (TREATS[t]) s += `<g data-treat="${at}"><rect x="${tx - 15}" y="${y + th - 34}" width="30" height="36" fill="#fff" fill-opacity="0"/>${TREATS[t][1](tx, y + th - 3)}</g>`; });
     if (c.sprinkles && !here.length) for (let j = 0; j < k; j++) s += `<rect x="${x + step * (j + .5) - 4}" y="${y + 36 + (j % 2) * 5}" width="8" height="3.5" rx="1.7" fill="${dot[(j + i) % 4]}" transform="rotate(${j * 47} ${x + step * (j + .5)} ${y + 38})"/>`;
     // Toppings sit on each ledge, and on the top layer as far in as the candles
     const inner = digits ? digits.length * 13 + 12 : 40, spots = [];
